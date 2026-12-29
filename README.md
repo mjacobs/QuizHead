@@ -18,6 +18,16 @@ It is a plain web page with no build step. It installs to the home screen on And
 
 Player names, scores and your own words are saved only on your phone.
 
+## Deploy
+
+The site runs on [Fly](https://fly.io) as a small Caddy file server. From this folder, signed in to `flyctl`:
+
+```
+fly deploy --ha=false
+```
+
+`Dockerfile` lists the files that are served, so add new ones there.
+
 ## Run it locally
 
 ```

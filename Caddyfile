@@ -1,0 +1,20 @@
+{
+	admin off
+	auto_https off
+}
+
+# Fly handles https and forwards plain http to this port.
+:8080 {
+	root * /srv
+	encode zstd gzip
+	header {
+		# Browsers check for a new version each time; unchanged files cost only a short "not modified" reply.
+		Cache-Control "no-cache"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	@manifest path *.webmanifest
+	header @manifest Content-Type application/manifest+json
+	file_server
+}
