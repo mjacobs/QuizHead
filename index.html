@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Forehead family quiz</title>
-<meta name="claude:search" content="A phone party game for families waiting in line, like Heads Up or charades. One person holds the phone on their forehead while everyone else reacts to the word or question on screen, and the holder tilts the phone down or up to score it. Five ways to play, picture cards for small kids, a pop culture category of classic music and movies, trivia, and a box for your own words. Bright yellow page with a cartoon family in a queue.">
+<meta name="claude:search" content="A phone party game for families waiting in line, like Heads Up or charades. One person holds the phone on their forehead while everyone else reacts to the word or question on screen, and the holder tilts the phone down or up to score it. Five ways to play, picture cards for small kids, a pop culture category of classic music and movies, trivia, and a box for your own words. Bright yellow page with a cartoon family, a pug and a tabby cat in a queue.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A family game for waiting in line. Hold the phone on your forehead and tilt it to keep score.">
 <meta name="theme-color" content="#ffc629" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#2b1038" media="(prefers-color-scheme: dark)">
@@ -79,7 +79,7 @@ claude-header button{min-height:36px;background:none;font-size:14px}
 <main id="home">
   <claude-header><button id="sound" aria-pressed="true">Sound on</button></claude-header>
   <div class="wrap hero"><h1>Forehead family quiz</h1><p>One of you holds the phone on your forehead, screen facing out. Everyone else plays to what they see.</p></div>
-  <svg id="queue" viewBox="0 0 720 300" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A family in a queue. One child holds a phone on their forehead showing the word penguin."></svg>
+  <svg id="queue" viewBox="0 0 720 300" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A family in a queue with a pug and a silver tabby cat. One child holds a phone on their forehead showing the word penguin."></svg>
   <div class="wrap settings">
     <div id="tiltbox"><p id="tiltmsg">Tilt scoring needs your phone's motion sensor.</p><button id="tilton">Turn on tilt</button></div>
     <div id="install" hidden><p id="installmsg"></p><div class="row"><button id="installgo" hidden>Add to home screen</button><button id="installno">Not now</button></div></div>
@@ -354,12 +354,41 @@ ${o.phone?'':`<circle cx="${cx+(o.look||0)-r*.32}" cy="${y+r*1.12}" r="3.6" fill
 ${o.beard?`<path d="M${cx-r*.96} ${y+r*1.2}q${r*.1} ${r*.95} ${r*.96} ${r*.95}t${r*.96}-${r*.95}q-${r*.3} ${r*.5}-${r*.96} ${r*.36}t-${r*.96}-${r*.36}z" fill="${hair}"/>`:''}
 ${o.arm||''}</g>`};
 const post=x=>`<ellipse cx="${x}" cy="280" rx="24" ry="7" fill="#2b1038"/><rect x="${x-5}" y="188" width="10" height="92" fill="#2b1038"/><rect x="${x-9}" y="180" width="18" height="22" rx="4" fill="#2b1038"/>`;
+const beads=[...Array(9)].map((_,i)=>{const t=i/8,x=164+56*t,y=122+76*t*(1-t);return `<circle cx="${x}" cy="${y}" r="4.6" fill="#1d1411" stroke="#8a6448" stroke-width="1.4"/><circle cx="${x-1.2}" cy="${y-1.5}" r="1.2" fill="#e9d3bd"/>`}).join('');
+const dad=`<path d="M236 150q28-2 32-40" stroke="#eebb98" stroke-width="15" stroke-linecap="round" fill="none"/><path d="M222 146q12 5 24 1" stroke="#34323b" stroke-width="25" stroke-linecap="round" fill="none"/>
+<path d="M263 94l-11-17M277 93l13-13" stroke="#eebb98" stroke-width="8" stroke-linecap="round"/><rect x="257" y="84" width="24" height="25" rx="9" fill="#eebb98"/><path d="M264 87v9M270 86v10M276 87v9" stroke="#c98d68" stroke-width="2" stroke-linecap="round"/>
+<path d="M186 97q7-7 14-3 7-4 14 3-7 3-14 1-7 2-14-1z" fill="#4f2f1e"/>
+<path d="M178 86l-21-5M197 85q3-3 6 0" stroke="#7f8b99" stroke-width="2.6" fill="none"/><circle cx="188" cy="87" r="10" fill="#fff" fill-opacity=".45" stroke="#7f8b99" stroke-width="2.6"/><circle cx="212" cy="87" r="10" fill="#fff" fill-opacity=".45" stroke="#7f8b99" stroke-width="2.6"/><circle cx="188" cy="87.5" r="3.6" fill="#2b1038"/><circle cx="212" cy="87.5" r="3.6" fill="#2b1038"/>
+<path d="M152 76q-3-41 40-41t41 37q-42-13-81 4z" fill="#e8382b"/><path d="M168 70q36-15 74 3 5 9-7 8-30-12-63-5-8 0-4-6z" fill="#b3241a"/><circle cx="192" cy="35" r="3.5" fill="#b3241a"/>${beads}`;
+const pug=`<g transform="translate(556 178)"><ellipse cx="50" cy="108" rx="50" ry="7" fill="#2b1038" opacity=".22"/>
+<path d="M82 76q22-2 18-18t-16-6 4 12" stroke="#d3ae78" stroke-width="9" stroke-linecap="round" fill="none"/>
+<path d="M10 105q-4-55 40-55t40 55z" fill="#ecd0a2"/><path d="M36 104V78M64 104V78" stroke="#d3ae78" stroke-width="3" stroke-linecap="round"/>
+<ellipse cx="34" cy="104" rx="12" ry="6" fill="#f5e2c0"/><ellipse cx="66" cy="104" rx="12" ry="6" fill="#f5e2c0"/>
+<path d="M24 66q26 14 52 0M27 76q23 11 46 0" stroke="#cfa873" stroke-width="3" stroke-linecap="round" fill="none"/>
+<rect x="10" y="4" width="80" height="60" rx="29" fill="#ecd0a2"/>
+<path d="M22 8Q0 6 4 34q14 0 22-18zM78 8q22-2 18 26-14 0-22-18z" fill="#33231f"/>
+<path d="M40 14q10 6 20 0M42 22q8 5 16 0" stroke="#b98848" stroke-width="3" stroke-linecap="round" fill="none"/>
+<ellipse cx="50" cy="47" rx="23" ry="16" fill="#33231f"/>
+<circle cx="29" cy="33" r="9" fill="#33231f"/><circle cx="71" cy="33" r="9" fill="#33231f"/><circle cx="31" cy="30" r="3" fill="#fff"/><circle cx="73" cy="30" r="3" fill="#fff"/>
+<ellipse cx="50" cy="39" rx="6" ry="4" fill="#0f0808"/><path d="M34 52q16-9 32 0-3 10-16 10t-16-10z" fill="#0f0808" stroke="#8f8580" stroke-width="2" stroke-linejoin="round"/><path d="M41 55q9-7 18 0-3 5-9 5t-9-5z" fill="#ff8fa0"/></g>`;
+const tabby=`<g transform="translate(36 172)"><ellipse cx="48" cy="114" rx="48" ry="7" fill="#2b1038" opacity=".22"/>
+<path d="M22 106Q-14 102-2 70q4-12-4-20" stroke="#c3c7ce" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M-5 54q-1-2-1-4" stroke="#3d434e" stroke-width="13" stroke-linecap="round"/><path d="M-9 80l14-2M-6 64l12 3" stroke="#4f5662" stroke-width="5"/>
+<path d="M18 110q-4-56 30-56t30 56z" fill="#c3c7ce"/><path d="M37 110q-3-40 11-40t11 40z" fill="#e9ecf1"/>
+<path d="M22 78l12 4M20 92l12 3M74 78l-12 4M76 92l-12 3" stroke="#4f5662" stroke-width="5" stroke-linecap="round"/>
+<ellipse cx="35" cy="110" rx="11" ry="6" fill="#e9ecf1"/><ellipse cx="61" cy="110" rx="11" ry="6" fill="#e9ecf1"/>
+<path d="M14 32l2-32 24 14zM82 32L80 0 56 14z" fill="#c3c7ce"/><path d="M20 18l1-10 9 6zM76 18l-1-10-9 6z" fill="#ffb3bd"/>
+<ellipse cx="48" cy="37" rx="36" ry="28" fill="#c3c7ce"/>
+<path d="M36 25l1-13M44 21l-1-11M52 21l1-11M60 25l-1-13M13 34l11 2M14 45l10-1M83 34l-11 2M82 45l-10-1" stroke="#4f5662" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<ellipse cx="48" cy="50" rx="15" ry="11" fill="#e9ecf1"/>
+<ellipse cx="33" cy="36" rx="7.5" ry="8" fill="#b9c659"/><ellipse cx="63" cy="36" rx="7.5" ry="8" fill="#b9c659"/><ellipse cx="34" cy="36" rx="4.3" ry="5" fill="#1a1222"/><ellipse cx="62" cy="36" rx="4.3" ry="5" fill="#1a1222"/>
+<path d="M44 45h8l-4 5z" fill="#c07a68"/><path d="M41 53q4 4 7-1 3 5 7 1" stroke="#2b1038" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+<path d="M30 50l-22-2M30 54L9 57M66 50l22-2M66 54l21 3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g>`;
 $('queue').innerHTML=`<rect y="262" width="720" height="38" fill="#e8382b"/><circle cx="360" cy="190" r="178" fill="#ff9d1c" opacity=".75"/>
-${kid(150,222,84,'#8a5233','#22120c','#1f4fe0',{beard:1,look:8,arm:'<path d="M226 150q34-6 42-50" stroke="#1f4fe0" stroke-width="22" stroke-linecap="round" fill="none"/><circle cx="269" cy="94" r="13" fill="#8a5233"/>'})}
+${kid(150,222,84,'#eebb98','#4f2f1e','#34323b',{beard:1,look:8,arm:dad})}
 ${kid(266,132,58,'#a5683f','#2a150d','#fff3d1',{bun:1,look:6})}
-${kid(368,166,68,'#c98a5b','#3a1a10','#e8382b',{phone:1,arm:'<path d="M374 200q-26-34-14-82M430 200q30-34 18-82" stroke="#c98a5b" stroke-width="16" stroke-linecap="round" fill="none"/><g><rect x="344" y="84" width="118" height="58" rx="10" fill="#2b1038"/><rect x="350" y="90" width="106" height="46" rx="5" fill="#1f4fe0"/><text x="403" y="121" text-anchor="middle" font-family="Lilita One,Nunito,sans-serif" font-size="24" fill="#fff">Penguin</text></g>'})}
+${kid(368,166,68,'#c98a5b','#3a1a10','#e8382b',{phone:1,arm:'<path d="M384 175q-24 3-29-13l-1-22M420 175q24 3 29-13l1-22" stroke="#c98a5b" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M386 174q-10 3-18 0M418 174q10 3 18 0" stroke="#e8382b" stroke-width="20" stroke-linecap="round" fill="none"/><g><rect x="350" y="84" width="104" height="56" rx="10" fill="#2b1038"/><rect x="356" y="90" width="92" height="44" rx="5" fill="#1f4fe0"/><text x="402" y="120" text-anchor="middle" font-family="Lilita One,Nunito,sans-serif" font-size="22" fill="#fff">Penguin</text></g><circle cx="354" cy="137" r="8.5" fill="#c98a5b"/><circle cx="450" cy="137" r="8.5" fill="#c98a5b"/>'})}
 ${kid(484,206,78,'#e0a57c','#7a2f12','#7b2fb5',{long:1,look:-8})}
-${[96,272,448,624].map(post).join('')}<path d="M0 192h720v13H0z" fill="#fff3d1"/><path d="M0 199h720v6H0z" fill="#2b1038" opacity=".18"/>`;
+${[272,448].map(post).join('')}<path d="M0 192h720v13H0z" fill="#fff3d1"/><path d="M0 199h720v6H0z" fill="#2b1038" opacity=".18"/>${tabby}${pug}`;
 /* ---------- boot; a page update mid-round comes back paused ---------- */
 home();tiltUI();installUI();
 window.claude?.hot?.snapshot?.(()=>({g:G}));
