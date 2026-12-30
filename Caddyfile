@@ -11,10 +11,17 @@
 		# Browsers check for a new version each time; unchanged files cost only a short "not modified" reply.
 		Cache-Control "no-cache"
 		X-Content-Type-Options nosniff
-		Referrer-Policy no-referrer
+		# Google's sign-in button has to see which site it is on, but never needs more than the address.
+		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
 	@manifest path *.webmanifest
 	header @manifest Content-Type application/manifest+json
-	file_server
+	# Optional sign-in: server/quizhead_server.py
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		file_server
+	}
 }
