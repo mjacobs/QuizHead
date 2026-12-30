@@ -1,4 +1,4 @@
-# Forehead family quiz
+# QuizHead
 
 A family game for waiting in line. One person holds the phone on their forehead, everyone else plays to what they see, and the holder tilts the phone to keep score.
 
@@ -21,6 +21,8 @@ Player names, scores and your own words are saved only on your phone.
 ## Deploy
 
 Merging to `main` updates <https://quizhead.fly.dev/> by itself: `.github/workflows/deploy.yml` checks the files, deploys to [Fly](https://fly.io), and confirms that the live page matches. A change to this README alone doesn't deploy.
+
+The old address, <https://forehead-quiz.fly.dev/>, is a separate Fly app that runs an earlier copy of the same files and points people to the new address. The workflow doesn't touch it.
 
 The site is a small Caddy file server. `Dockerfile` lists the files that are served, so add new ones there.
 
