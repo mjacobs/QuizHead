@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Forehead family quiz</title>
-<meta name="claude:search" content="A phone party game for families waiting in line, like Heads Up or charades. One person holds the phone on their forehead while everyone else reacts to the word or question on screen, and the holder tilts the phone down or up to score it. Five ways to play, picture cards for small kids, a pop culture category of classic music and movies, trivia, and a box for your own words. Bright yellow page with a cartoon family, a pug and a tabby cat in a queue.">
+<title>Quiz Head</title>
+<meta name="claude:search" content="Quiz Head, a phone party game for families waiting in line, like Heads Up or charades. One person holds the phone on their forehead while everyone else reacts to the word or question on screen, and the holder tilts the phone down or up to score it. Five ways to play, picture cards for small kids, a pop culture category of classic music and movies, trivia, and a box for your own words. Bright yellow page with a cartoon family, a pug and a tabby cat in a queue.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A family game for waiting in line. Hold the phone on your forehead and tilt it to keep score.">
 <meta name="theme-color" content="#ffc629" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#2b1038" media="(prefers-color-scheme: dark)">
-<meta name="apple-mobile-web-app-title" content="Forehead Quiz">
+<meta name="apple-mobile-web-app-title" content="Quiz Head">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
@@ -46,6 +46,8 @@ claude-header button{min-height:36px;background:none;font-size:14px}
 .row{display:flex;gap:8px}.row button{flex:none}
 .note{margin-top:10px}
 #tiltbox{background:var(--red);color:#fff;border-radius:18px;padding:14px 16px;margin-top:20px}
+#moved{background:var(--blue);color:#fff;border-radius:18px;padding:14px 16px;margin-top:20px}
+#moved a{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;padding:8px 14px;border-radius:14px;background:#fff;color:var(--plum);font-weight:800;text-decoration:none}
 #install{border:2px solid var(--ink);border-radius:18px;padding:14px 16px;margin-top:12px}
 #install .row{margin-top:10px;flex-wrap:wrap}#installgo{background:var(--on);color:var(--onink);font-weight:800}
 #tiltbox button{background:#fff;color:var(--plum);font-weight:800;margin-top:10px}
@@ -78,9 +80,10 @@ claude-header button{min-height:36px;background:none;font-size:14px}
 <body>
 <main id="home">
   <claude-header><button id="sound" aria-pressed="true">Sound on</button></claude-header>
-  <div class="wrap hero"><h1>Forehead family quiz</h1><p>One of you holds the phone on your forehead, screen facing out. Everyone else plays to what they see.</p></div>
+  <div class="wrap hero"><h1>Quiz Head</h1><p>One of you holds the phone on your forehead, screen facing out. Everyone else plays to what they see.</p></div>
   <svg id="queue" viewBox="0 0 720 300" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A family in a queue with a pug and a silver tabby cat. One child holds a phone on their forehead showing the word penguin."></svg>
   <div class="wrap settings">
+    <div id="moved" hidden><p id="movemsg"></p><a id="movelink" href="https://quizhead.fly.dev/" target="_blank" rel="noopener">Open Quiz Head</a></div>
     <div id="tiltbox"><p id="tiltmsg">Tilt scoring needs your phone's motion sensor.</p><button id="tilton">Turn on tilt</button></div>
     <div id="install" hidden><p id="installmsg"></p><div class="row"><button id="installgo" hidden>Add to home screen</button><button id="installno">Not now</button></div></div>
     <h2>How do you want to play?</h2>
@@ -140,7 +143,20 @@ pick:{n:'Know the holder',d:'Family reads two choices and predicts the holder’
 let S={mode:'guess',deck:'animals',len:60,sound:true,players:[],turn:0,own:'',seen:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem('forehead')||'{}'))}catch(e){}
 if(!MODES[S.mode])S.mode='guess';if(!DECKS[S.deck])S.deck='animals';
+/* The game used to live at forehead-quiz.fly.dev. A browser keeps saved data separately for each address, so the
+   old page packs it into the link after #, which never reaches a server, and the new page stores it here. */
+const OLD=location.hostname==='forehead-quiz.fly.dev';
+const pack=()=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({players:S.players,turn:S.turn,own:S.own}))));
+function unpack(){
+  const m=/^#from=(.+)/.exec(location.hash);if(!m)return;
+  history.replaceState(null,'',location.pathname);
+  if(S.players.length||S.own)return; // never replace what this phone already has
+  try{const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(decodeURIComponent(m[1])),c=>c.charCodeAt(0))));
+    S.players=(Array.isArray(d.players)?d.players:[]).slice(0,30).map(p=>({name:String(p?.name??'').trim().slice(0,16),score:Number.isFinite(p?.score)?Math.trunc(p.score):0})).filter(p=>p.name);
+    S.turn=Number.isInteger(d.turn)&&d.turn>=0?d.turn:0;S.own=typeof d.own==='string'?d.own.slice(0,20000):'';save()}catch(e){}
+}
 const save=()=>{try{localStorage.setItem('forehead',JSON.stringify(S))}catch(e){}};
+unpack();
 const holder=()=>S.players.length?S.players[S.turn%S.players.length]:null;
 const ownWords=()=>[...new Set(S.own.split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean))];
 /* ---------- home ---------- */
@@ -158,6 +174,7 @@ function home(){
   $('names').replaceChildren(...S.players.map((p,i)=>{const b=document.createElement('button');b.type='button';b.textContent=`${p.name} ${p.score}  ×`;b.setAttribute('aria-label',`Remove ${p.name}, ${p.score} points`);
     b.onclick=()=>{const cur=S.turn%S.players.length;S.players.splice(i,1);S.turn=S.players.length?(i<cur?cur-1:cur)%S.players.length:0;save();home()};return b}));
   $('whonote').hidden=S.players.length>0;$('reset').hidden=!S.players.some(p=>p.score);
+  $('moved').hidden=!OLD;$('movemsg').textContent='This game is now called Quiz Head and has a new address. '+(apple?'Open it in Safari, then add it to your home screen. You may need to enter your players and own words again there.':'Open it there, then add it to your home screen. Your players, scores and own words come along.');if(OLD)$('movelink').href='https://quizhead.fly.dev/'+(S.players.length||S.own?'#from='+encodeURIComponent(pack()):'');
   const h=holder(),few=m.decks&&S.deck==='own'&&ownWords().length<3;
   $('start').disabled=few;$('start').style.opacity=few?.6:1;
   $('start').textContent=few?'Add 3 words first':h?`Play: ${h.name} holds`:'Play';
@@ -332,7 +349,7 @@ let offer=null;
 const installed=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
 const apple=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 function installUI(){
-  $('install').hidden=HOSTED||installed||S.noInstall||!(offer||apple);$('installgo').hidden=!offer;
+  $('install').hidden=OLD||HOSTED||installed||S.noInstall||!(offer||apple);$('installgo').hidden=!offer;
   $('installmsg').textContent=offer?'Keep this game on your home screen. It opens full screen and works with no signal.':'To keep this game on your home screen, open it in Safari, tap Share, then Add to Home Screen. Share may be under the ••• button.';
 }
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;installUI()});

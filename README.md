@@ -1,4 +1,4 @@
-# Forehead family quiz
+# Quiz Head
 
 A family game for waiting in line. One person holds the phone on their forehead, everyone else plays to what they see, and the holder tilts the phone to keep score.
 
@@ -19,6 +19,8 @@ It is a plain web page with no build step. It installs to the home screen on And
 Player names, scores and your own words are saved only on your phone.
 
 ## Deploy
+
+The game is at <https://quizhead.fly.dev/>. It used to be at <https://forehead-quiz.fly.dev/>, a separate Fly app that runs the same files and points people to the new address.
 
 The site runs on [Fly](https://fly.io) as a small Caddy file server. From this folder, signed in to `flyctl`:
 

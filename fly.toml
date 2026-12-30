@@ -1,4 +1,4 @@
-app = 'forehead-quiz'
+app = 'quizhead'
 primary_region = 'sjc'
 
 [build]
