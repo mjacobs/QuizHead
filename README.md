@@ -20,14 +20,14 @@ Player names, scores and your own words are saved only on your phone.
 
 ## Deploy
 
-Merging to `main` updates <https://forehead-quiz.fly.dev/> by itself: `.github/workflows/deploy.yml` checks the files, deploys to [Fly](https://fly.io), and confirms that the live page matches. A change to this README alone doesn't deploy.
+Merging to `main` updates <https://quizhead.fly.dev/> by itself: `.github/workflows/deploy.yml` checks the files, deploys to [Fly](https://fly.io), and confirms that the live page matches. A change to this README alone doesn't deploy.
 
 The site is a small Caddy file server. `Dockerfile` lists the files that are served, so add new ones there.
 
 The workflow signs in with the `FLY_API_TOKEN` repository secret, a deploy token that only reaches this app and lasts a year. To replace it:
 
 ```
-fly tokens create deploy -a forehead-quiz -n github-actions -x 8760h | gh secret set FLY_API_TOKEN --repo mjacobs/forehead-quiz
+fly tokens create deploy -a quizhead -n github-actions -x 8760h | gh secret set FLY_API_TOKEN --repo mjacobs/forehead-quiz
 ```
 
 To deploy by hand from this folder: `fly deploy --remote-only --ha=false`.

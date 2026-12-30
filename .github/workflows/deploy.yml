@@ -1,6 +1,6 @@
 name: Deploy
 
-# Checks every pull request, and updates https://forehead-quiz.fly.dev/ when a change reaches main.
+# Checks every pull request, and updates https://quizhead.fly.dev/ when a change reaches main.
 on:
   pull_request:
   push:
@@ -34,11 +34,11 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           [[ -n "$FLY_API_TOKEN" ]] || { echo "::error::The FLY_API_TOKEN secret isn't set; see the README"; exit 1; }
-          flyctl deploy --remote-only --ha=false --app forehead-quiz
+          flyctl deploy --remote-only --ha=false --app quizhead
       - name: Check the live game
         run: |
           for _ in $(seq 1 20); do
-            curl -fsS https://forehead-quiz.fly.dev/ | cmp -s - index.html && { echo "The live page matches main"; exit 0; }
+            curl -fsS https://quizhead.fly.dev/ | cmp -s - index.html && { echo "The live page matches main"; exit 0; }
             sleep 5
           done
           echo "::error::The live page doesn't match index.html on main"
