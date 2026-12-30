@@ -40,15 +40,19 @@ QUIZHEAD_TEST_DATABASE_URL=postgresql://... python3 -m unittest discover server 
 
 ## Deploy
 
-The game is at <https://quizhead.fly.dev/>. It used to be at <https://forehead-quiz.fly.dev/>, a separate Fly app that runs the same files and points people to the new address.
+Merging to `main` updates <https://quizhead.fly.dev/> by itself: `.github/workflows/deploy.yml` checks the files, deploys to [Fly](https://fly.io), and confirms that the live page matches. A change to this README alone doesn't deploy.
 
-The site runs on [Fly](https://fly.io) as a small Caddy file server, with the sign-in service behind `/api/`. From this folder, signed in to `flyctl`:
+The old address, <https://forehead-quiz.fly.dev/>, is a separate Fly app that runs an earlier copy of the same files and points people to the new address. The workflow doesn't touch it.
+
+The site is a small Caddy file server, with the sign-in service behind `/api/`. `Dockerfile` lists the files that are served, so add new ones there.
+
+The workflow signs in with the `FLY_API_TOKEN` repository secret, a deploy token that only reaches this app and lasts a year. To replace it:
 
 ```
-fly deploy --ha=false
+fly tokens create deploy -a quizhead -n github-actions -x 8760h | gh secret set FLY_API_TOKEN --repo mjacobs/QuizHead
 ```
 
-`Dockerfile` lists the files that are served, so add new ones there.
+To deploy by hand from this folder: `fly deploy --remote-only --ha=false`.
 
 ## Run it locally
 
