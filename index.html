@@ -55,6 +55,7 @@ claude-header button{min-height:36px;background:none;font-size:14px}
 #moved a{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;padding:8px 14px;border-radius:14px;background:#fff;color:var(--plum);font-weight:800;text-decoration:none}
 #install{border:2px solid var(--ink);border-radius:18px;padding:14px 16px;margin-top:12px}
 #install .row{margin-top:10px;flex-wrap:wrap}#installgo{background:var(--on);color:var(--onink);font-weight:800}
+#savebox{border:2px solid var(--ink);border-radius:18px;padding:14px 16px;margin-top:24px}#savebox p{overflow-wrap:anywhere}#savebox .row{margin-top:10px;flex-wrap:wrap}#savego{background:var(--on);color:var(--onink);font-weight:800;margin-top:10px}#googlebtn{color-scheme:light}#googlebtn:not(:empty){margin-top:10px;min-height:44px}#savenote{margin-top:10px}#savebox a{display:inline-flex;align-items:center;min-height:44px;color:inherit}
 #tiltbox button{background:#fff;color:var(--plum);font-weight:800;margin-top:10px}
 .bar{position:fixed;inset:auto 0 0 0;background:var(--bg);padding:10px 16px calc(12px + var(--bot));z-index:2}
 .go{display:block;width:100%;max-width:688px;margin:auto;background:var(--red)!important;color:#fff!important;font:400 24px/1 "Lilita One",Nunito,sans-serif;min-height:60px;border-radius:20px}
@@ -94,13 +95,18 @@ claude-header button{min-height:36px;background:none;font-size:14px}
     <h2>How do you want to play?</h2>
     <div class="modes" id="modes" role="radiogroup" aria-label="Ways to play"></div>
     <div id="deckbox"><h2>Cards</h2><div class="chips" id="decks" role="radiogroup" aria-label="Cards"></div>
-      <div id="ownbox" class="note"><label for="own">Your own words, one per line. Try family names, pets and places you've been.</label><textarea id="own" style="margin-top:8px"></textarea></div></div>
+      <div id="ownbox" class="note"><label for="own">Your own words, one per line. Try family names, pets and places you've been.</label><textarea id="own" maxlength="20000" style="margin-top:8px"></textarea></div></div>
     <div id="lenbox"><h2>Round length</h2><div class="chips" id="lens" role="radiogroup" aria-label="Round length"></div></div>
     <h2>Who's playing?</h2>
     <p id="whonote">Optional. Add names to take turns and keep score.</p>
     <div class="chips note" id="names"></div>
     <form class="row note" id="addform"><input id="newname" maxlength="16" aria-label="Player name" placeholder="Player name" autocomplete="off"><button>Add</button></form>
     <button id="reset" class="link" hidden>Reset scores</button>
+    <div id="savebox" hidden>
+      <div id="saveout"><p><b>Keep names and scores on every phone</b></p><p>Optional. Sign in with Google to save your players, scores and own words. The game works the same without it.</p><button id="savego">Save with Google</button><div id="googlebtn"></div></div>
+      <div id="savein" hidden><p><b id="savewho"></b></p><p id="savestate" aria-live="polite"></p><div class="row"><button id="saveleave">Sign out</button><button id="saveforget">Delete my account</button></div></div>
+      <p id="savenote" role="status" hidden></p><a href="privacy.html">What we keep</a>
+    </div>
   </div>
   <div class="bar"><button class="go" id="start">Play</button></div>
 </main>
@@ -160,7 +166,8 @@ function unpack(){
     S.players=(Array.isArray(d.players)?d.players:[]).slice(0,30).map(p=>({name:String(p?.name??'').trim().slice(0,16),score:Number.isFinite(p?.score)?Math.trunc(p.score):0})).filter(p=>p.name);
     S.turn=Number.isInteger(d.turn)&&d.turn>=0?d.turn:0;S.own=typeof d.own==='string'?d.own.slice(0,20000):'';save()}catch(e){}
 }
-const save=()=>{try{localStorage.setItem('forehead',JSON.stringify(S))}catch(e){}};
+let account=null; // the optional sign-in, once account.js has loaded
+const save=()=>{try{localStorage.setItem('forehead',JSON.stringify(S))}catch(e){}account?.changed()};
 unpack();
 const holder=()=>S.players.length?S.players[S.turn%S.players.length]:null;
 const ownWords=()=>[...new Set(S.own.split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean))];
@@ -189,7 +196,7 @@ $('sound').onclick=()=>{S.sound=!S.sound;save();home();beep([660],.08)};
 $('addform').onsubmit=e=>{e.preventDefault();const v=$('newname').value.trim();if(!v)return;S.players.push({name:v,score:0});$('newname').value='';save();home()};
 $('reset').onclick=()=>{S.players.forEach(p=>p.score=0);save();home()};
 const keep=()=>{try{G&&G.phase!=='done'?localStorage.setItem('forehead-round',JSON.stringify({t:Date.now(),g:G})):localStorage.removeItem('forehead-round')}catch(e){}};
-const show=id=>{for(const s of['home','play','recap'])$(s).hidden=s!==id;if(id!=='play')scrollTo(0,0)};
+const show=id=>{for(const s of['home','play','recap'])$(s).hidden=s!==id;if(id!=='play')scrollTo(0,0);if(id==='home')account?.idle()};
 /* ---------- sound, buzz, screen awake ---------- */
 let ac=null,lock=null,vid=null;
 function wakeAudio(){try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume()}catch(e){}}
@@ -362,6 +369,13 @@ addEventListener('appinstalled',()=>{offer=null;S.noInstall=true;save();installU
 $('installgo').onclick=async()=>{const o=offer;offer=null;await o?.prompt();installUI()};
 $('installno').onclick=()=>{S.noInstall=true;save();installUI()};
 if(!HOSTED&&'serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---------- optional sign-in: names and scores on every phone ---------- */
+const read=()=>({players:S.players.map(p=>({name:p.name,score:p.score})),turn:S.players.length?S.turn%S.players.length:0,own:S.own});
+// a round and its recap point at players by their place in the list, so the list may only change on the home screen
+const idle=()=>!G&&!$('home').hidden&&document.activeElement!==$('own');
+const write=d=>{S.players=d.players;S.turn=d.turn;S.own=d.own;save();home()};
+$('own').addEventListener('blur',()=>account?.idle());
+if(!HOSTED&&!OLD&&location.protocol!=='file:')import('./account.js').then(m=>account=m.start({read,write,idle})).catch(()=>{});
 /* ---------- picture ---------- */
 const kid=(x,h,w,skin,hair,shirt,o={})=>{const y=268-h,r=w*.44,cx=x+w/2;return `<g>
 <ellipse cx="${cx+10}" cy="270" rx="${w*.7}" ry="9" fill="#2b1038" opacity=".22"/>

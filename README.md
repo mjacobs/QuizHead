@@ -18,13 +18,33 @@ It is a plain web page with no build step. It installs to the home screen on And
 - `manifest.webmanifest`, `icons/`: how it looks when installed. `icons/demo.png` is the picture shown when someone shares the link.
 - `fonts/`: Lilita One and Nunito, under the SIL Open Font License.
 
-Player names, scores and your own words are saved only on your phone.
+- `account.js`, `server/quizhead_server.py`: the optional sign-in, below.
+- `privacy.html`: what is kept. Google's sign-in screen links to it. Keep it true when that changes.
+
+Player names, scores and your own words are saved on your phone, and nowhere else unless you sign in.
+
+## Optional sign-in
+
+"Save with Google" on the start screen keeps players, scores and own words in a Postgres database, so another phone can have them too. It works the way Dog Rank's does: Google proves who someone is, and the server keeps its own session. The phone's copy comes first, so the game is the same signed out, offline, or with the server down.
+
+- When two phones changed something, points won on both add up, and players and words added on either are kept (`merge` in `account.js`).
+- The database is the Neon project `quizhead` (`aws-us-west-2`, near the Fly app). The server makes its tables on first use. Health checks leave it alone, so it can sleep.
+- The server reads two Fly secrets. Without them the game works and signing in says it isn't ready:
+  - `DATABASE_URL`: Neon's direct connection string.
+  - `GOOGLE_CLIENT_ID`: a Google web client with `https://quizhead.fly.dev` as an authorized JavaScript origin and `https://quizhead.fly.dev/api/google` as an authorized redirect URI. It is public, not a secret.
+
+## Tests
+
+```
+node --test test/*.mjs
+QUIZHEAD_TEST_DATABASE_URL=postgresql://... python3 -m unittest discover server   # a throwaway Postgres; its tables are dropped
+```
 
 ## Deploy
 
 The game is at <https://quizhead.fly.dev/>. It used to be at <https://forehead-quiz.fly.dev/>, a separate Fly app that runs the same files and points people to the new address.
 
-The site runs on [Fly](https://fly.io) as a small Caddy file server. From this folder, signed in to `flyctl`:
+The site runs on [Fly](https://fly.io) as a small Caddy file server, with the sign-in service behind `/api/`. From this folder, signed in to `flyctl`:
 
 ```
 fly deploy --ha=false
@@ -38,4 +58,4 @@ fly deploy --ha=false
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. On a computer, the up and down arrow keys stand in for tilting. Tilt on a phone needs https.
+Then open http://localhost:8000. Signing in needs the server, so it won't work there. On a computer, the up and down arrow keys stand in for tilting. Tilt on a phone needs https.

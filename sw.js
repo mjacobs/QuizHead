@@ -1,7 +1,7 @@
 // Offline support: answer from the saved copy at once, and refresh it in the background.
 // A new version of the game therefore shows up the second time the app is opened.
-const CACHE = 'forehead-quiz-v1';
-const FILES = ['./', 'manifest.webmanifest', 'fonts/lilita-one.woff2', 'fonts/nunito.woff2', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'forehead-quiz-v2';
+const FILES = ['./', 'account.js', 'manifest.webmanifest', 'fonts/lilita-one.woff2', 'fonts/nunito.woff2', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -17,6 +17,9 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const { request } = e;
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  // Sign-in and saving always go to the server, and other pages (privacy.html) aren't the game.
+  const path = '/' + request.url.slice(self.registration.scope.length).replace(/[?#].*/, '');
+  if (path.startsWith('/api/') || (request.mode === 'navigate' && path !== '/' && path !== '/index.html')) return;
   const key = request.mode === 'navigate' ? './' : request;
   const saved = caches.open(CACHE);
   const fresh = saved.then(async c => {
