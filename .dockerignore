@@ -5,3 +5,10 @@
 !manifest.webmanifest
 !fonts
 !icons
+!account.js
+!privacy.html
+!terms.html
+!start.sh
+!server
+server/test_*
+server/__pycache__

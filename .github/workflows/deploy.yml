@@ -18,6 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: node scripts/check.mjs
+      - run: node --test test/*.mjs
 
   deploy:
     needs: check
