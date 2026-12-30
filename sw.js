@@ -17,7 +17,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const { request } = e;
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
-  // Sign-in and saving always go to the server, and other pages (privacy.html) aren't the game.
+  // Sign-in and saving always go to the server, and other pages (privacy.html, terms.html) aren't the game.
   const path = '/' + request.url.slice(self.registration.scope.length).replace(/[?#].*/, '');
   if (path.startsWith('/api/') || (request.mode === 'navigate' && path !== '/' && path !== '/index.html')) return;
   const key = request.mode === 'navigate' ? './' : request;

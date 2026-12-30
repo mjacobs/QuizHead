@@ -4,7 +4,7 @@ RUN apk add --no-cache python3 py3-psycopg libpq py3-google-auth py3-requests &&
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY server/quizhead_server.py /opt/quizhead_server.py
 COPY start.sh /start.sh
-COPY index.html account.js privacy.html sw.js manifest.webmanifest /srv/
+COPY index.html account.js privacy.html terms.html sw.js manifest.webmanifest /srv/
 COPY fonts /srv/fonts
 COPY icons /srv/icons
 CMD ["/bin/sh", "/start.sh"]

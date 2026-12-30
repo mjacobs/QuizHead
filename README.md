@@ -19,7 +19,7 @@ It is a plain web page with no build step. It installs to the home screen on And
 - `fonts/`: Lilita One and Nunito, under the SIL Open Font License.
 
 - `account.js`, `server/quizhead_server.py`: the optional sign-in, below.
-- `privacy.html`: what is kept. Google's sign-in screen links to it. Keep it true when that changes.
+- `privacy.html`, `terms.html`: what is kept, and the terms. Google's sign-in screen links to both. Keep it true when that changes.
 
 Player names, scores and your own words are saved on your phone, and nowhere else unless you sign in.
 
