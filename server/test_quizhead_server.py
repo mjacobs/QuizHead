@@ -82,6 +82,9 @@ class Saving(Served):
         self.save(a, 0, save_id="first-one")
         self.save(a, 1)
         self.assertTrue(self.post("load", {"id": "first-one"}, a)[1]["applied"])
+        # The server repeats a save when the database drops the connection just after keeping it.
+        self.assertEqual(self.save(a, 1, save_id="first-one"), (409, {"behind": True}))
+        self.assertTrue(self.post("load", {"id": "first-one"}, a)[1]["applied"])
         self.assertFalse(self.post("load", {"id": "never-came"}, a)[1]["applied"])
 
     def test_accounts_are_apart(self):

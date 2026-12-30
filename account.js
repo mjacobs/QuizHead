@@ -94,7 +94,7 @@ export function start(game) {
       st.pending = { id: crypto.randomUUID(), data: now }; keep();
       const r = await ask('save', { id: st.pending.id, rev: st.rev, data: now });
       if (!st.on) return;
-      if (r.behind) { st.pending = null; look = true; keep(); continue }
+      if (r.behind) { look = true; continue } // pending stays: this save may be what moved it on, if the server had to retry
       Object.assign(st, { base: now, rev: r.rev, pending: null }); keep();
     }
     throw new Error('other phones keep saving');
