@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Quiz Head</title>
-<meta name="claude:search" content="Quiz Head, a phone party game for families waiting in line, like Heads Up or charades. One person holds the phone on their forehead while everyone else reacts to the word or question on screen, and the holder tilts the phone down or up to score it. Five ways to play, picture cards for small kids, a pop culture category of classic music and movies, trivia, and a box for your own words. Bright yellow page with a cartoon family, a pug and a tabby cat in a queue.">
+<title>QuizHead</title>
+<meta name="claude:search" content="QuizHead, a phone party game for families waiting in line, like Heads Up or charades. One person holds the phone on their forehead while everyone else reacts to the word or question on screen, and the holder tilts the phone down or up to score it. Five ways to play, picture cards for small kids, a pop culture category of classic music and movies, trivia, and a box for your own words. Bright yellow page with a cartoon family, a pug and a tabby cat in a queue.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A family game for waiting in line. Hold the phone on your forehead and tilt it to keep score.">
 <meta name="theme-color" content="#ffc629" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#2b1038" media="(prefers-color-scheme: dark)">
-<meta name="apple-mobile-web-app-title" content="Quiz Head">
+<meta name="apple-mobile-web-app-title" content="QuizHead">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
@@ -80,10 +80,10 @@ claude-header button{min-height:36px;background:none;font-size:14px}
 <body>
 <main id="home">
   <claude-header><button id="sound" aria-pressed="true">Sound on</button></claude-header>
-  <div class="wrap hero"><h1>Quiz Head</h1><p>One of you holds the phone on your forehead, screen facing out. Everyone else plays to what they see.</p></div>
+  <div class="wrap hero"><h1>QuizHead</h1><p>One of you holds the phone on your forehead, screen facing out. Everyone else plays to what they see.</p></div>
   <svg id="queue" viewBox="0 0 720 300" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A family in a queue with a pug and a silver tabby cat. One child holds a phone on their forehead showing the word penguin."></svg>
   <div class="wrap settings">
-    <div id="moved" hidden><p id="movemsg"></p><a id="movelink" href="https://quizhead.fly.dev/" target="_blank" rel="noopener">Open Quiz Head</a></div>
+    <div id="moved" hidden><p id="movemsg"></p><a id="movelink" href="https://quizhead.fly.dev/" target="_blank" rel="noopener">Open QuizHead</a></div>
     <div id="tiltbox"><p id="tiltmsg">Tilt scoring needs your phone's motion sensor.</p><button id="tilton">Turn on tilt</button></div>
     <div id="install" hidden><p id="installmsg"></p><div class="row"><button id="installgo" hidden>Add to home screen</button><button id="installno">Not now</button></div></div>
     <h2>How do you want to play?</h2>
@@ -174,7 +174,7 @@ function home(){
   $('names').replaceChildren(...S.players.map((p,i)=>{const b=document.createElement('button');b.type='button';b.textContent=`${p.name} ${p.score}  ×`;b.setAttribute('aria-label',`Remove ${p.name}, ${p.score} points`);
     b.onclick=()=>{const cur=S.turn%S.players.length;S.players.splice(i,1);S.turn=S.players.length?(i<cur?cur-1:cur)%S.players.length:0;save();home()};return b}));
   $('whonote').hidden=S.players.length>0;$('reset').hidden=!S.players.some(p=>p.score);
-  $('moved').hidden=!OLD;$('movemsg').textContent='This game is now called Quiz Head and has a new address. '+(apple?'Open it in Safari, then add it to your home screen. You may need to enter your players and own words again there.':'Open it there, then add it to your home screen. Your players, scores and own words come along.');if(OLD)$('movelink').href='https://quizhead.fly.dev/'+(S.players.length||S.own?'#from='+encodeURIComponent(pack()):'');
+  $('moved').hidden=!OLD;$('movemsg').textContent='This game is now called QuizHead and has a new address. '+(apple?'Open it in Safari, then add it to your home screen. You may need to enter your players and own words again there.':'Open it there, then add it to your home screen. Your players, scores and own words come along.');if(OLD)$('movelink').href='https://quizhead.fly.dev/'+(S.players.length||S.own?'#from='+encodeURIComponent(pack()):'');
   const h=holder(),few=m.decks&&S.deck==='own'&&ownWords().length<3;
   $('start').disabled=few;$('start').style.opacity=few?.6:1;
   $('start').textContent=few?'Add 3 words first':h?`Play: ${h.name} holds`:'Play';

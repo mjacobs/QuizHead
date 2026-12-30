@@ -1,4 +1,4 @@
-# Quiz Head
+# QuizHead
 
 A family game for waiting in line. One person holds the phone on their forehead, everyone else plays to what they see, and the holder tilts the phone to keep score.
 

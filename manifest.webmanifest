@@ -1,6 +1,6 @@
 {
-  "name": "Quiz Head",
-  "short_name": "Quiz Head",
+  "name": "QuizHead",
+  "short_name": "QuizHead",
   "description": "A family game for waiting in line. Hold the phone on your forehead and tilt it to keep score.",
   "start_url": "./",
   "scope": "./",
