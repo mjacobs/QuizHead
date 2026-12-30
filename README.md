@@ -4,9 +4,7 @@
 
 A family game for waiting in line. One person holds the phone on their forehead, everyone else plays to what they see, and the holder tilts the phone to keep score.
 
-It is a plain web page with no build step. It installs to the home screen on Android and iPhone and works offline.
-
-## Install
+## "Install" (or, don't)
 
 - **Android (Chrome):** open the site and tap **Add to home screen**.
 - **iPhone (Safari):** open the site, tap **Share**, then **Add to Home Screen**.
