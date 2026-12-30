@@ -31,7 +31,7 @@ The site is a small Caddy file server. `Dockerfile` lists the files that are ser
 The workflow signs in with the `FLY_API_TOKEN` repository secret, a deploy token that only reaches this app and lasts a year. To replace it:
 
 ```
-fly tokens create deploy -a quizhead -n github-actions -x 8760h | gh secret set FLY_API_TOKEN --repo mjacobs/forehead-quiz
+fly tokens create deploy -a quizhead -n github-actions -x 8760h | gh secret set FLY_API_TOKEN --repo mjacobs/QuizHead
 ```
 
 To deploy by hand from this folder: `fly deploy --remote-only --ha=false`.
