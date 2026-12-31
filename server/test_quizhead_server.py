@@ -62,6 +62,27 @@ class Saving(Served):
         r, body = self.post("save", {"id": save_id or str(uuid.uuid4()), "rev": rev, "data": data}, cookie)
         return r.status, body
 
+    def test_round_award(self):
+        counts = {"won": 3, "missed": 2}
+        self.assertEqual(self.post("award", counts)[0].status, 401)
+        cookie = self.sign_in()
+        for won, missed, titles in [
+            (3, 2, ("Turbo Guess Goose", "Rocket Socks")),
+            (1, 2, ("Bouncy Brain", "Clue Kangaroo")),
+            (0, 2, ("Brave Banana", "Captain Keep Going")),
+            (3, 0, ("Clue Vacuum", "Card Gobbler")),
+        ]:
+            response, body = self.post("award", {"won": won, "missed": missed}, cookie)
+            self.assertEqual(response.status, 200)
+            self.assertEqual(set(body), {"award"})
+            self.assertIn(body["award"], titles)
+
+    def test_award_accepts_only_counts(self):
+        cookie = self.sign_in()
+        for extra in ({"name": "Ana"}, {"cards": ["Ana"]}, {"won": True}, {"won": -1},
+                      {"won": "Ana"}, {"missed": 1.5}, {"missed": 1001}, {"won": 0, "missed": 0}):
+            self.assertEqual(self.post("award", {"won": 1, "missed": 1, **extra}, cookie)[0].status, 400)
+
     def test_saves_and_loads(self):
         a = self.sign_in()
         _, got = self.post("load", {}, a)

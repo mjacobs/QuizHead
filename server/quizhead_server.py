@@ -226,7 +226,25 @@ def forget(con, token, body):
     return {"ok": True}
 
 
-ANSWERS = {"/api/load": load, "/api/save": save, "/api/sign-out": sign_out, "/api/forget": forget}
+def generate_award(won, missed):
+    """Fake generator. Only counts go in, one child-friendly award comes out."""
+    if not missed:
+        return secrets.choice(("Clue Vacuum", "Card Gobbler"))
+    if won > missed:
+        return secrets.choice(("Turbo Guess Goose", "Rocket Socks"))
+    if won:
+        return secrets.choice(("Bouncy Brain", "Clue Kangaroo"))
+    return secrets.choice(("Brave Banana", "Captain Keep Going"))
+
+
+def award(con, token, body):
+    account_for(con, token)
+    if body.keys() != {"won", "missed"} or not all(whole(n, 0, 1000) for n in body.values()) or not sum(body.values()):
+        raise BadRequest("expected round counts")
+    return {"award": generate_award(body["won"], body["missed"])}
+
+
+ANSWERS = {"/api/load": load, "/api/save": save, "/api/sign-out": sign_out, "/api/forget": forget, "/api/award": award}
 ENDS_SESSION = ("/api/sign-out", "/api/forget")
 
 

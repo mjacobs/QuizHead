@@ -42,12 +42,24 @@ export function merge(base, mine, theirs) {
 const KEY = 'quizhead-account';
 class SignedOut extends Error {}
 
-async function ask(path, body = {}) {
+async function ask(path, body = {}, timeout = 20000) {
   // keepalive lets a save finish when the phone is locked or the app is closed right after a round
-  const text = JSON.stringify(body), r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, keepalive: text.length < 30000, signal: AbortSignal.timeout(20000) });
+  const text = JSON.stringify(body), r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, keepalive: text.length < 30000, signal: AbortSignal.timeout(timeout) });
   if (r.status === 401) throw new SignedOut();
   if (!r.ok && r.status !== 409) throw new Error(`${path}: ${r.status}`);
   return r.json();
+}
+
+// Only display reviewed titles, even if the generator sends unexpected text.
+const titles = new Set(['Clue Vacuum', 'Card Gobbler', 'Turbo Guess Goose', 'Rocket Socks',
+  'Bouncy Brain', 'Clue Kangaroo', 'Brave Banana', 'Captain Keep Going']);
+
+export async function roundAward(won, missed) {
+  try {
+    const reply = await ask('award', { won, missed }, 4000);
+    if (reply && Object.keys(reply).length === 1 && titles.has(reply.award)) return reply.award;
+  } catch (e) { /* Recap works without a connection. */ }
+  return null;
 }
 
 /** game: read() gives {players, turn, own}; write(data) replaces them; idle() says whether now is a good time to. */
@@ -167,5 +179,8 @@ export function start(game) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) look = true; if (!document.hidden || !same(game.read(), st.base)) sync() });
   paint(); sync();
   if (back) $('savebox').scrollIntoView({ block: 'center' });
-  return { changed: soon, idle: () => { if (look) soon() } };
+  return {
+    changed: soon, idle: () => { if (look) soon() },
+    award: (won, missed) => st.on && navigator.onLine ? roundAward(won, missed) : null
+  };
 }
