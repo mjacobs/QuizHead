@@ -110,7 +110,7 @@ export function startCardMaker($, readOwn, saveOwn) {
     } else {
       status.textContent = pack?.signInNeeded
         ? 'Sign in to make cards. You can still play!'
-        : 'Card maker is taking a break. You can still play!';
+        : 'Card maker is taking a break.';
     }
   };
   add.onclick = () => {
