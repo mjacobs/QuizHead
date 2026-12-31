@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import json
 import os
+import random
 import secrets
 import sys
 import threading
@@ -226,7 +227,91 @@ def forget(con, token, body):
     return {"ok": True}
 
 
-ANSWERS = {"/api/load": load, "/api/save": save, "/api/sign-out": sign_out, "/api/forget": forget}
+# Reviewed samples in Family trivia's question=answer format, from easy to tricky.
+TRIVIA = {
+    "Animals": [
+        "What pet says meow?=Cat",
+        "What animal has a long trunk?=Elephant",
+        "What farm animal says moo?=Cow",
+        "What animal hops and has long ears?=Rabbit",
+        "What do we call a baby dog?=Puppy",
+        "Which striped animal looks like a horse?=Zebra",
+        "What do bees make from nectar?=Honey",
+        "Which bird waddles on ice but cannot fly?=Penguin",
+        "How many legs does a spider have?=Eight",
+        "Which bear loves to eat bamboo?=Giant panda",
+        "What does a tadpole grow into?=Frog or toad",
+        "What is the tallest animal on land?=Giraffe",
+        "Which mammal can fly by flapping its wings?=Bat",
+        "How many hearts does an octopus have?=Three",
+        "What is a group of lions called?=A pride",
+        "What is the biggest animal on Earth?=Blue whale",
+        "What do fish use to breathe underwater?=Gills",
+        "What is a baby kangaroo called?=Joey",
+    ],
+    "Space": [
+        "What planet do we live on?=Earth",
+        "What shines in the sky and warms us by day?=The Sun",
+        "What do you ride to blast off into space?=A rocket",
+        "What twinkles in the night sky?=Stars",
+        "What do astronauts wear on a spacewalk?=Spacesuits",
+        "What looks like a banana in the sky on some nights?=The Moon",
+        "Which planet is known as the red planet?=Mars",
+        "What tool helps us see faraway stars up close?=Telescope",
+        "What do we call a person who travels into space?=Astronaut",
+        "What shape is a full Moon?=A circle",
+        "Which planet is famous for its big bright rings?=Saturn",
+        "What pulls us back down when we jump?=Gravity",
+        "Which planet is biggest in our solar system?=Jupiter",
+        "Which planet is closest to the Sun?=Mercury",
+        "What is the name of our galaxy?=The Milky Way",
+        "How many moons does Mars have?=Two",
+        "Which planet is hottest in our solar system?=Venus",
+        "How long does Earth take to orbit the Sun?=One year",
+    ],
+    "Dinosaurs": [
+        "Did baby dinosaurs hatch from eggs or apples?=Eggs",
+        "Which had tiny arms, T. rex or an octopus?=T. rex",
+        "What did a plant-eating dinosaur munch on?=Plants",
+        "Did long necks help dinosaurs reach leaves high or low?=High",
+        "What did dinosaur feet leave in the mud?=Footprints",
+        "Did T. rex walk on two legs or six?=Two",
+        "How many horns were on a Triceratops face?=Three",
+        "Which dinosaur had big plates along its back?=Stegosaurus",
+        "What do we call dinosaur bones preserved in rock?=Fossils",
+        "Did T. rex have sharp teeth or a duck bill?=Sharp teeth",
+        "Which had a longer neck, Brachiosaurus or T. rex?=Brachiosaurus",
+        "What did some dinosaurs have in common with birds on the outside?=Feathers",
+        "Which armored dinosaur had a big club on its tail?=Ankylosaurus",
+        "Which living animals are dinosaurs?=Birds",
+        "What is the full name of T. rex?=Tyrannosaurus rex",
+        "Which dinosaur had a tall sail on its back and a long snout?=Spinosaurus",
+        "What do we call a scientist who studies fossils?=Paleontologist",
+        "What do we call a dinosaur that ate only plants?=Herbivore",
+    ],
+}
+
+
+def generate_trivia(topic, age):
+    """Fake host. Shift the pool toward trickier questions as the youngest player gets older."""
+    first = min(6, max(0, age - 6))
+    return random.sample(TRIVIA[topic][first:first + 12], 10)
+
+
+def trivia(con, token, body):
+    account_for(con, token)
+    topic, age = body.get("topic"), body.get("age")
+    if not isinstance(topic, str) or topic not in TRIVIA or not whole(age, 1, 120):
+        raise BadRequest("choose a topic and age")
+    cards = generate_trivia(topic, age)
+    # Only the reviewed pairs for this topic may leave the fake host.
+    if (not isinstance(cards, list) or len(cards) != 10
+            or any(card not in TRIVIA[topic] for card in cards) or len(set(cards)) != 10):
+        raise BadRequest("invalid trivia")
+    return {"cards": cards}
+
+
+ANSWERS = {"/api/trivia": trivia, "/api/load": load, "/api/save": save, "/api/sign-out": sign_out, "/api/forget": forget}
 ENDS_SESSION = ("/api/sign-out", "/api/forget")
 
 

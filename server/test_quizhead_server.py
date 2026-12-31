@@ -6,6 +6,7 @@ import sys
 import threading
 import unittest
 import uuid
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(__file__))
 import psycopg  # noqa: E402
@@ -61,6 +62,34 @@ class Saving(Served):
     def save(self, cookie, rev, data=DATA, save_id=None):
         r, body = self.post("save", {"id": save_id or str(uuid.uuid4()), "rev": rev, "data": data}, cookie)
         return r.status, body
+
+    def test_trivia(self):
+        cookie = self.sign_in()
+        for topic, pool in q.TRIVIA.items():
+            for card in pool:
+                self.assertRegex(card, r"^[A-Za-z0-9 .,']{1,89}\?=[A-Za-z0-9 .,']{1,30}$")
+            for age, choices in [(6, pool[:12]), (12, pool[6:])]:
+                r, body = self.post("trivia", {"topic": topic, "age": age}, cookie)
+                self.assertEqual(r.status, 200)
+                self.assertEqual(len(body["cards"]), 10)
+                self.assertEqual(len(set(body["cards"])), 10)
+                self.assertTrue(set(body["cards"]) <= set(choices))
+
+    def test_trivia_requires_session_and_valid_choices(self):
+        body = {"topic": "Space", "age": 6}
+        self.assertEqual(self.post("trivia", body)[0].status, 401)
+        cookie = self.sign_in()
+        for change in [{"age": True}, {"age": 0}, {"age": "6"}, {"topic": []}, {"topic": "Other"}]:
+            self.assertEqual(self.post("trivia", body | change, cookie)[0].status, 400)
+
+    def test_malformed_trivia(self):
+        cookie = self.sign_in()
+        cards = q.TRIVIA["Space"][:10]
+        for bad in [None, cards[:9], cards[:9] + [cards[0]], cards[:9] + ["What?=<b>Hi</b>"]]:
+            with patch.object(q, "generate_trivia", return_value=bad):
+                r, result = self.post("trivia", {"topic": "Space", "age": 6}, cookie)
+                self.assertEqual(r.status, 400)
+                self.assertNotIn("cards", result)
 
     def test_saves_and_loads(self):
         a = self.sign_in()
