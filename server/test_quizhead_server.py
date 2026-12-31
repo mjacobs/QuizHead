@@ -6,6 +6,7 @@ import sys
 import threading
 import unittest
 import uuid
+from unittest.mock import Mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import psycopg  # noqa: E402
@@ -25,8 +26,8 @@ def fake_google(credential, client_id):
 
 
 class Served(unittest.TestCase):
-    def start(self, url, client_id):
-        self.server = q.make_server(0, url, client_id, fake_google)
+    def start(self, url, client_id, **options):
+        self.server = q.make_server(0, url, client_id, fake_google, **options)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -141,6 +142,52 @@ class NotSetUp(Served):
     def test_says_so(self):
         self.assertEqual(self.post("config", {})[1], {"googleClientId": ""})
         self.assertEqual(self.post("load", {})[0].status, 503)
+
+
+class CardMaking(Served):
+    def test_default_sample_cards_need_no_account_or_database(self):
+        self.start("", "")
+        beach = {"topic": "our beach trip", "age": "6-8"}
+        r, young = self.post("cards", beach)
+        self.assertEqual(r.status, 200)
+        self.assertEqual(len(set(young["cards"])), 25)
+        self.assertIn("Sandcastle", young["cards"])
+        self.assertFalse(young["mixed"])
+        for other in ({"topic": "dinosaurs", "age": "6-8"}, {**beach, "age": "13+"}):
+            r, pack = self.post("cards", other)
+            self.assertEqual(r.status, 200)
+            self.assertNotEqual(pack["cards"], young["cards"])
+        r, mixed = self.post("cards", {"topic": "<private trip name>", "age": "9-12"})
+        self.assertEqual(r.status, 200)
+        self.assertTrue(mixed["mixed"])
+        self.assertNotIn("private trip name", json.dumps(mixed))
+
+    def test_rejects_bad_card_requests_before_generating(self):
+        generate = Mock()
+        self.start("", "", card_generator=generate)
+        for body in (
+            {}, {"topic": "  ", "age": "6-8"}, {"topic": "x" * 81, "age": "6-8"},
+            {"topic": "beach", "age": 6}, {"topic": "beach", "age": "5"},
+        ):
+            self.assertEqual(self.post("cards", body)[0].status, 400)
+        self.assertEqual(self.post("cards", {"topic": "beach", "age": "6-8"},
+                                   Origin="https://example.test")[0].status, 400)
+        generate.assert_not_called()
+
+    def test_rejects_bad_packs_without_returning_any_cards(self):
+        generate = Mock()
+        self.start("", "", card_generator=generate)
+        good = [f"Card {n}" for n in range(25)]
+        packs = [
+            "bad response", {"cards": good, "mixed": "yes"}, {"cards": good[:-1], "mixed": False},
+            *({"cards": good[:-1] + [bad], "mixed": False}
+              for bad in ("<b>Crab</b>", "Line\nBreak", " Card", "a" * 61, "card 0", 25)),
+        ]
+        for pack in packs:
+            with self.subTest(pack=pack):
+                generate.return_value = pack
+                r, got = self.post("cards", {"topic": "beach", "age": "6-8"})
+                self.assertEqual((r.status, got), (502, {"error": "cards unavailable"}))
 
 
 if __name__ == "__main__":

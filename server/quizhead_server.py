@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -29,6 +30,9 @@ MAX_BODY = 200_000
 MAX_PLAYERS = 200
 MAX_NAME = 16  # as in the game's name box
 MAX_OWN = 20_000
+CARD_COUNT = 25
+CARD_TEXT = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .,'’&()-]{0,59}")
+CARD_AGES = ("6-8", "9-12", "13+")
 MAX_SCORE = 1_000_000_000
 SESSION_DAYS = 180  # a session not used for this long ends
 COOKIE = "__Host-quizhead"
@@ -230,7 +234,48 @@ ANSWERS = {"/api/load": load, "/api/save": save, "/api/sign-out": sign_out, "/ap
 ENDS_SESSION = ("/api/sign-out", "/api/forget")
 
 
-def make_server(port, url="", client_id="", verify=verify_google):
+def generate_cards(topic, age):
+    """Fake generator: choose a kid-safe sample pack without repeating the user's text."""
+    mixed = False
+    if re.search(r"\b(beach|ocean|seaside|sand|surfing|coast)\b", topic, re.I):
+        usual = "Sandcastle|Sunscreen|Beach ball|Swim goggles|Seashell|Towel|Surfboard|Beach umbrella|Wave|Starfish|Seagull|Picnic|Ice cream|Flip-flops|Crab|Wetsuit|Snorkel|Sailboat|Lifeguard|Bucket and spade"
+        easy = "Kite|Shark|Sand|Sun hat|Coconut"
+        extra = "Hermit crab|Driftwood|Tide pool|Boardwalk|Sand dune"
+    elif re.search(r"\b(dino|dinos|dinosaurs?|jurassic|fossils?)\b", topic, re.I):
+        usual = "T. rex|Triceratops|Stegosaurus|Dinosaur egg|Footprint|Fossil|Long neck|Tail|Tiny arms|Museum|Volcano|Fern|Claw|Dino roar|Jungle|Bone|Hatchling|Meteor|Dinosaur nest|Skeleton"
+        easy = "Horn|Big teeth|Swamp|Rock|Stomp"
+        extra = "Velociraptor|Brachiosaurus|Paleontologist|Ankylosaurus|Jurassic period"
+    elif re.search(r"\b(space|planets?|rocket|solar system|astronauts?)\b", topic, re.I):
+        usual = "Rocket|Astronaut|Moon|Earth|Mars|Saturn|Telescope|Star|Comet|Alien|Space helmet|Space station|Galaxy|Moon rock|Sun|Moon buggy|Spacesuit|Crater|Jupiter|Satellite"
+        easy = "Launchpad|Full moon|Spaceship|Robot|Countdown"
+        extra = "Orbit|Meteor shower|Spacewalk|Solar eclipse|Northern lights"
+    else:
+        mixed = True
+        usual = "Treehouse|Popcorn|Puppy|Snowman|Pancake|Roller skates|Rainbow|Water balloon|Pillow fort|Duckling|Robot|Bubble bath|Bouncy castle|Watermelon|Tambourine|Library|Butterfly|Fire truck|Magic trick|Birthday cake"
+        easy = "Banana|Balloon|Teddy bear|Drum|Puddle"
+        extra = "Kaleidoscope|Puppet show|Treasure map|Obstacle course|Paper airplane"
+    easy, extra = easy.split("|"), extra.split("|")
+    if age == "6-8":
+        bonus = easy
+    elif age == "9-12":
+        bonus = easy[:2] + extra[:3]
+    else:
+        bonus = extra
+    return {"cards": usual.split("|") + bonus, "mixed": mixed}
+
+
+def valid_card_pack(pack):
+    if not isinstance(pack, dict) or not isinstance(pack.get("mixed"), bool):
+        return False
+    cards = pack.get("cards")
+    return (
+        isinstance(cards, list) and len(cards) == CARD_COUNT
+        and all(isinstance(card, str) and card == card.strip() and CARD_TEXT.fullmatch(card) for card in cards)
+        and len({card.casefold() for card in cards}) == CARD_COUNT
+    )
+
+
+def make_server(port, url="", client_id="", verify=verify_google, *, card_generator=generate_cards):
     database = Database(url) if url else None
 
     class Handler(BaseHTTPRequestHandler):
@@ -290,13 +335,15 @@ def make_server(port, url="", client_id="", verify=verify_google):
                 raise BadRequest("wrong site")
             if self.path == "/api/config":
                 return self.reply(200, {"googleClientId": client_id if database else ""})
-            if self.path not in ANSWERS:
+            if self.path not in ANSWERS and self.path != "/api/cards":
                 return self.reply(404, {"error": "not found"})
-            if not database:
+            if self.path != "/api/cards" and not database:
                 return self.reply(503, {"error": "saving isn't set up"})
             body = json.loads(raw)
             if not isinstance(body, dict):
                 raise BadRequest("bad body")
+            if self.path == "/api/cards":
+                return self.cards(body)
             token = self.cookie(COOKIE)
             result = database.run(ANSWERS[self.path], token, body)
             headers = []
@@ -305,6 +352,16 @@ def make_server(port, url="", client_id="", verify=verify_google):
             elif self.path == "/api/load":
                 headers = [self.set_cookie(token)]  # the cookie lasts as long as the session does
             self.reply(409 if result.get("behind") else 200, result, headers)
+
+        def cards(self, body):
+            topic, age = body.get("topic"), body.get("age")
+            if not isinstance(topic, str) or not 1 <= len(topic.strip()) <= 80 \
+                    or not topic.strip().isprintable() or age not in CARD_AGES:
+                raise BadRequest("bad card request")
+            pack = card_generator(topic.strip(), age)
+            if not valid_card_pack(pack):
+                return self.reply(502, {"error": "cards unavailable"})
+            self.reply(200, {"cards": pack["cards"], "mixed": pack["mixed"]})
 
         def google(self, raw):
             """Google's button sends the browser here with a signed credential. Go back to the game, signed in or not."""
