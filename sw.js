@@ -1,7 +1,7 @@
 // Offline support: answer from the saved copy at once, and refresh it in the background.
 // A new version of the game therefore shows up the second time the app is opened.
-const CACHE = 'forehead-quiz-v2';
-const FILES = ['./', 'account.js', 'manifest.webmanifest', 'fonts/lilita-one.woff2', 'fonts/nunito.woff2', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'forehead-quiz-v4';
+const FILES = ['./', 'account.js', 'card-maker.js', 'manifest.webmanifest', 'fonts/lilita-one.woff2', 'fonts/nunito.woff2', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
