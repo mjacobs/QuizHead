@@ -272,7 +272,7 @@ TRIVIA = {
     "Dinosaurs": [
         "Did baby dinosaurs hatch from eggs or apples?=Eggs",
         "Which had tiny arms, T. rex or an octopus?=T. rex",
-        "What did a plant-eating dinosaur munch on?=Plants",
+        "Did Triceratops eat plants or fish?=Plants",
         "Did long necks help dinosaurs reach leaves high or low?=High",
         "What did dinosaur feet leave in the mud?=Footprints",
         "Did T. rex walk on two legs or six?=Two",
