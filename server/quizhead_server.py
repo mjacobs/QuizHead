@@ -337,14 +337,17 @@ def make_server(port, url="", client_id="", verify=verify_google, *, card_genera
                 return self.reply(200, {"googleClientId": client_id if database else ""})
             if self.path not in ANSWERS and self.path != "/api/cards":
                 return self.reply(404, {"error": "not found"})
-            if self.path != "/api/cards" and not database:
+            if not database:
                 return self.reply(503, {"error": "saving isn't set up"})
             body = json.loads(raw)
             if not isinstance(body, dict):
                 raise BadRequest("bad body")
-            if self.path == "/api/cards":
-                return self.cards(body)
             token = self.cookie(COOKIE)
+            if self.path == "/api/cards":
+                if not token:
+                    raise SignInNeeded()
+                database.run(account_for, token)
+                return self.cards(body)
             result = database.run(ANSWERS[self.path], token, body)
             headers = []
             if self.path in ENDS_SESSION:

@@ -8,10 +8,11 @@ export async function requestCards(topic, age, signal) {
     const res = await fetch('./api/cards', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      credentials: 'omit',
+      credentials: 'same-origin',
       body: JSON.stringify({ topic, age }),
       signal,
     });
+    if (res.status === 401) return { signInNeeded: true };
     if (!res.ok) return null;
     const { cards, mixed } = await res.json();
     if (typeof mixed !== 'boolean' || !Array.isArray(cards) || cards.length !== CARD_COUNT ||
@@ -103,8 +104,14 @@ export function startCardMaker($, readOwn, saveOwn) {
     if (!dialog.open || pending !== controller) return;
     pending = null;
     make.disabled = false;
-    status.textContent = pack ? '' : 'Card maker is taking a break. You can still play!';
-    if (pack) review(pack);
+    if (pack?.cards) {
+      status.textContent = '';
+      review(pack);
+    } else {
+      status.textContent = pack?.signInNeeded
+        ? 'Sign in to make cards. You can still play!'
+        : 'Card maker is taking a break. You can still play!';
+    }
   };
   add.onclick = () => {
     const inputs = [...list.querySelectorAll('input')];

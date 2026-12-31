@@ -13,7 +13,7 @@ test('requests and accepts a valid 25-card pack', async t => {
   const [url, options] = fetch.mock.calls[0].arguments;
   assert.equal(url, './api/cards');
   assert.equal(options.method, 'POST');
-  assert.equal(options.credentials, 'omit');
+  assert.equal(options.credentials, 'same-origin');
   assert.deepEqual(JSON.parse(options.body), { topic: 'our beach trip', age: '6-8' });
 });
 
@@ -40,6 +40,11 @@ test('an unreachable API or an error response yields no cards', async t => {
   assert.equal(await requestCards('space', '13+'), null);
   fetch.mock.mockImplementation(async () => Response.json({ cards, mixed: false }, { status: 503 }));
   assert.equal(await requestCards('space', '13+'), null);
+});
+
+test('unauthorized generation asks the player to sign in', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({}, { status: 401 }));
+  assert.deepEqual(await requestCards('dinosaurs', '6-8'), { signInNeeded: true });
 });
 
 test('preserves existing text and appends the edited cards in order', () => {

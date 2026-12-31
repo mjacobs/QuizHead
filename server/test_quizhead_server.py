@@ -44,12 +44,10 @@ class Served(unittest.TestCase):
         return r, json.loads(text) if text else None
 
 
-@unittest.skipUnless(URL, "needs QUIZHEAD_TEST_DATABASE_URL")
-class Saving(Served):
+class SignedIn(Served):
     def setUp(self):
         with psycopg.connect(URL, autocommit=True) as con:
             con.execute("DROP TABLE IF EXISTS saves, sessions, accounts")
-        self.start(URL, "client")
 
     def sign_in(self, who="ana"):
         r, _ = self.post("google", f"credential={who}&g_csrf_token=x", "g_csrf_token=x", **{"Content-Type": "application/x-www-form-urlencoded"})
@@ -58,6 +56,13 @@ class Saving(Served):
         for part in ("Secure", "HttpOnly", "SameSite=Lax", "Path=/"):
             self.assertIn(part, cookie)
         return cookie.split(";")[0]
+
+
+@unittest.skipUnless(URL, "needs QUIZHEAD_TEST_DATABASE_URL")
+class Saving(SignedIn):
+    def setUp(self):
+        super().setUp()
+        self.start(URL, "client")
 
     def save(self, cookie, rev, data=DATA, save_id=None):
         r, body = self.post("save", {"id": save_id or str(uuid.uuid4()), "rev": rev, "data": data}, cookie)
@@ -142,41 +147,58 @@ class NotSetUp(Served):
     def test_says_so(self):
         self.assertEqual(self.post("config", {})[1], {"googleClientId": ""})
         self.assertEqual(self.post("load", {})[0].status, 503)
+        self.assertEqual(self.post("cards", {"topic": "beach", "age": "6-8"})[0].status, 503)
 
 
-class CardMaking(Served):
-    def test_default_sample_cards_need_no_account_or_database(self):
-        self.start("", "")
+@unittest.skipUnless(URL, "needs QUIZHEAD_TEST_DATABASE_URL")
+class CardMaking(SignedIn):
+    def test_default_sample_packs_vary_by_topic_and_age(self):
+        self.start(URL, "client")
+        cookie = self.sign_in()
         beach = {"topic": "our beach trip", "age": "6-8"}
-        r, young = self.post("cards", beach)
+        r, young = self.post("cards", beach, cookie)
         self.assertEqual(r.status, 200)
         self.assertEqual(len(set(young["cards"])), 25)
         self.assertIn("Sandcastle", young["cards"])
         self.assertFalse(young["mixed"])
         for other in ({"topic": "dinosaurs", "age": "6-8"}, {**beach, "age": "13+"}):
-            r, pack = self.post("cards", other)
+            r, pack = self.post("cards", other, cookie)
             self.assertEqual(r.status, 200)
             self.assertNotEqual(pack["cards"], young["cards"])
-        r, mixed = self.post("cards", {"topic": "<private trip name>", "age": "9-12"})
+        r, mixed = self.post("cards", {"topic": "<private trip name>", "age": "9-12"}, cookie)
         self.assertEqual(r.status, 200)
         self.assertTrue(mixed["mixed"])
         self.assertNotIn("private trip name", json.dumps(mixed))
 
+    def test_card_making_needs_an_active_session(self):
+        generate = Mock()
+        self.start(URL, "client", card_generator=generate)
+        cookie = self.sign_in()
+        self.assertEqual(self.post("sign-out", {}, cookie)[0].status, 200)
+        body = {"topic": "beach", "age": "6-8"}
+        for session in ("", cookie):
+            with self.subTest(session_present=bool(session)):
+                r, got = self.post("cards", body, session)
+                self.assertEqual((r.status, got), (401, {"error": "sign in first"}))
+        generate.assert_not_called()
+
     def test_rejects_bad_card_requests_before_generating(self):
         generate = Mock()
-        self.start("", "", card_generator=generate)
+        self.start(URL, "client", card_generator=generate)
+        cookie = self.sign_in()
         for body in (
             {}, {"topic": "  ", "age": "6-8"}, {"topic": "x" * 81, "age": "6-8"},
             {"topic": "beach", "age": 6}, {"topic": "beach", "age": "5"},
         ):
-            self.assertEqual(self.post("cards", body)[0].status, 400)
-        self.assertEqual(self.post("cards", {"topic": "beach", "age": "6-8"},
+            self.assertEqual(self.post("cards", body, cookie)[0].status, 400)
+        self.assertEqual(self.post("cards", {"topic": "beach", "age": "6-8"}, cookie,
                                    Origin="https://example.test")[0].status, 400)
         generate.assert_not_called()
 
     def test_rejects_bad_packs_without_returning_any_cards(self):
         generate = Mock()
-        self.start("", "", card_generator=generate)
+        self.start(URL, "client", card_generator=generate)
+        cookie = self.sign_in()
         good = [f"Card {n}" for n in range(25)]
         packs = [
             "bad response", {"cards": good, "mixed": "yes"}, {"cards": good[:-1], "mixed": False},
@@ -186,7 +208,7 @@ class CardMaking(Served):
         for pack in packs:
             with self.subTest(pack=pack):
                 generate.return_value = pack
-                r, got = self.post("cards", {"topic": "beach", "age": "6-8"})
+                r, got = self.post("cards", {"topic": "beach", "age": "6-8"}, cookie)
                 self.assertEqual((r.status, got), (502, {"error": "cards unavailable"}))
 
 
