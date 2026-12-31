@@ -89,6 +89,8 @@ claude-header button{min-height:36px;background:none;font-size:14px}
 #pause button{background:#fff;color:var(--plum);min-width:min(300px,80vw);font-weight:800}
 #recap .wrap{padding-top:24px;padding-bottom:calc(150px + var(--bot))}
 #score{font-size:clamp(72px,24vw,130px)}
+#award{margin:14px 0;padding:10px 14px;border-radius:14px;background:var(--soft);overflow-wrap:anywhere}
+#award.big{font-size:24px;background:var(--on);color:var(--onink)}
 #log{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:6px}
 #log button,#log li>div{width:100%;display:flex;justify-content:space-between;gap:12px;text-align:left;align-items:center;background:var(--soft);border-radius:14px;padding:10px 14px}
 #log b{flex:none}#log .no{opacity:.75}
@@ -137,7 +139,8 @@ claude-header button{min-height:36px;background:none;font-size:14px}
 </section>
 
 <section id="recap" hidden>
-  <div class="wrap"><h1 id="rtitle"></h1><div id="score" class="big"></div><p id="rnote"></p><ul id="log"></ul>
+  <div class="wrap"><h1 id="rtitle"></h1><div id="score" class="big"></div>
+  <p id="award" role="status"></p><p id="rnote"></p><ul id="log"></ul>
   <div id="boardbox"><h2>Scores</h2><ul id="board"></ul></div></div>
   <div class="bar"><button class="go" id="again">Next round</button><button class="link" id="gohome">Change game</button></div>
 </section>
@@ -355,8 +358,23 @@ function recap(){
   if(S.players.length)S.turn=(last.holder+1)%S.players.length;
   save();show('recap');drawRecap();
 }
+let awardRequest=0;
+async function showAward(pick,player,won){
+  const box=$('award'),request=++awardRequest;
+  box.hidden=pick;
+  if(pick)return;
+  box.className='';
+  box.textContent='Picking an award…';
+  const title=await account?.award?.(won,last.log.length-won);
+  if(request!==awardRequest)return; // A score correction or another round came first.
+  if(title){
+    box.className='big';
+    box.textContent=`${player?.name||'You'} won the ${title} Award!`;
+  }else box.textContent='Awards are taking a break right now.';
+}
 function drawRecap(){
   const pick=last.mode==='pick',p=S.players[last.holder],n=pts();
+  showAward(pick,p,n);
   $('rtitle').textContent=pick?`${p?p.name:'The holder'} picked`:p?`${p.name}’s round`:'Round over';
   $('score').textContent=n;$('score').hidden=pick;
   $('rnote').textContent=pick?'How many did the family predict?':(last.mode==='quiz'?`right out of ${last.log.length}.`:n===1?'card won.':'cards won.')+' Tap a card to change its score.';
