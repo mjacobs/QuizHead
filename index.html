@@ -109,6 +109,17 @@ claude-header button{min-height:36px;background:none;font-size:14px}
     <div id="install" hidden><p id="installmsg"></p><div class="row"><button id="installgo" hidden>Add to home screen</button><button id="installno">Not now</button></div></div>
     <h2>How do you want to play?</h2>
     <div class="modes" id="modes" role="radiogroup" aria-label="Ways to play"></div>
+    <div id="host" hidden>
+      <h2>Trivia host</h2>
+      <form id="choices" hidden>
+        <div class="chips" id="topics" role="radiogroup" aria-label="Topic"></div>
+        <label class="row note" style="align-items:center">Youngest player's age
+          <input id="age" type="number" inputmode="numeric" min="1" max="120" required value="6" style="width:6em">
+        </label>
+        <div class="chips note"><button id="make">Make 10 questions</button><button type="button" id="classic" hidden>Use built-in questions</button></div>
+      </form>
+      <p id="hostnote" class="note" role="status"></p>
+    </div>
     <div id="deckbox"><h2>Cards</h2><div class="chips" id="decks" role="radiogroup" aria-label="Cards"></div>
       <div id="ownbox" class="note"><label for="own">Your own words, one per line. Try family names, pets and places you've been.</label><textarea id="own" maxlength="20000" style="margin-top:8px"></textarea></div></div>
     <div id="lenbox"><h2>Round length</h2><div class="chips" id="lens" role="radiogroup" aria-label="Round length"></div></div>
@@ -186,12 +197,63 @@ const save=()=>{try{localStorage.setItem('forehead',JSON.stringify(S))}catch(e){
 unpack();
 const holder=()=>S.players.length?S.players[S.turn%S.players.length]:null;
 const ownWords=()=>[...new Set(S.own.split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean))];
+/* ---------- one optional round from the trivia host ---------- */
+const unavailable='Trivia host is taking a break. Play the built-in questions!';
+let topic='Animals',signedIn=false,prepared=null,request=null;
+function hostUI(){
+  $('host').hidden=S.mode!=='quiz';
+  const available=signedIn&&navigator.onLine;
+  if(!available||S.mode!=='quiz'){
+    request=null;
+    prepared=null;
+  }
+  $('choices').hidden=!available;
+  $('make').disabled=!!request;
+  $('make').textContent=request?'Making questions…':'Make 10 questions';
+  $('classic').hidden=!prepared&&!request;
+  if(!available||S.mode!=='quiz')$('hostnote').textContent=available?'':unavailable;
+}
+function resetHost(){
+  request=null;
+  prepared=null;
+  $('hostnote').textContent='';
+  hostUI();
+  playLabel();
+}
+function signInChanged(on){
+  if(signedIn===on)return;
+  signedIn=on;
+  resetHost();
+}
+addEventListener('offline',resetHost);
+addEventListener('online',resetHost);
+$('age').oninput=resetHost;
+$('classic').onclick=resetHost;
+$('choices').onsubmit=async e=>{
+  e.preventDefault();
+  if(request||!signedIn||!navigator.onLine)return;
+  const current={topic,age:$('age').valueAsNumber};
+  request=current;
+  prepared=null;
+  $('hostnote').textContent='';
+  hostUI();
+  playLabel();
+  const cards=await account.trivia(current);
+  if(request!==current)return;
+  request=null;
+  prepared=cards;
+  $('hostnote').textContent=cards?'10 questions ready for one round!':unavailable;
+  hostUI();
+  playLabel();
+};
 /* ---------- home ---------- */
 function radios(box,items,cur,pick){box.replaceChildren(...items.map(([id,label,desc])=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',id===cur);
   if(desc){const t=document.createElement('b'),d=document.createElement('span');t.textContent=label;d.textContent=desc;b.append(t,d)}else b.textContent=label;
   b.onclick=()=>{pick(id);save();home();box.querySelector('[aria-checked=true]')?.focus({preventScroll:true})};return b}))}
 function home(){
   const m=MODES[S.mode];
+  hostUI();
+  radios($('topics'),['Animals','Space','Dinosaurs'].map(t=>[t,t]),topic,t=>{topic=t;resetHost()});
   radios($('modes'),Object.entries(MODES).map(([k,v])=>[k,v.n,v.d]),S.mode,k=>S.mode=k);
   radios($('decks'),Object.entries(DECKS).map(([k,v])=>[k,v.n]),S.deck,k=>S.deck=k);
   radios($('lens'),[30,60,90,120].map(n=>[n,n+' seconds']),S.len,k=>S.len=k);
@@ -202,9 +264,14 @@ function home(){
     b.onclick=()=>{const cur=S.turn%S.players.length;S.players.splice(i,1);S.turn=S.players.length?(i<cur?cur-1:cur)%S.players.length:0;save();home()};return b}));
   $('whonote').hidden=S.players.length>0;$('reset').hidden=!S.players.some(p=>p.score);
   $('moved').hidden=!OLD;$('movemsg').textContent='This game is now called QuizHead and has a new address. '+(apple?'Open it in Safari, then add it to your home screen. You may need to enter your players and own words again there.':'Open it there, then add it to your home screen. Your players, scores and own words come along.');if(OLD)$('movelink').href='https://quizhead.fly.dev/'+(S.players.length||S.own?'#from='+encodeURIComponent(pack()):'');
+  playLabel();
+}
+function playLabel(){
+  const m=MODES[S.mode];
   const h=holder(),few=m.decks&&S.deck==='own'&&ownWords().length<3;
-  $('start').disabled=few;$('start').style.opacity=few?.6:1;
-  $('start').textContent=few?'Add 3 words first':h?`Play: ${h.name} holds`:'Play';
+  $('start').disabled=few||!!request;$('start').style.opacity=few?.6:1;
+  const play=prepared?'Play '+topic:'Play';
+  $('start').textContent=request?'Making questions…':few?'Add 3 words first':h?`${play}: ${h.name} holds`:play;
 }
 $('own').oninput=e=>{S.own=e.target.value;save();home()};
 $('sound').onclick=()=>{S.sound=!S.sound;save();home();beep([660],.08)};
@@ -258,6 +325,11 @@ let G=null,mark=0,armed=true,since=0,dir=0,rot=0,held=null,timer=0,base=0,okSinc
 const angle=()=>up?Math.asin(Math.max(-1,Math.min(1,up.z)))/R:0;
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function deal(){
+  if(S.mode==='quiz'&&prepared){
+    const list=prepared;
+    resetHost();
+    return {key:null,list};
+  }
   const m=MODES[S.mode],key=m.decks?S.deck:S.mode,all=m.decks?(S.deck==='own'?ownWords():DECKS[S.deck].w):m.list;
   let seen=new Set(S.seen[key]||[]),fresh=all.filter(w=>!seen.has(w)),need=m.count||Math.min(all.length,25);
   if(fresh.length<need){S.seen[key]=[];return{key,list:[...shuffle(fresh),...shuffle(all.filter(w=>seen.has(w)))]}}
@@ -316,7 +388,8 @@ function act(way){ // 'down' or 'up'
 }
 function mark1(w,r,label){G.log.push({w,r});flash(r,label)}
 function flash(r,label){G.phase='flash';G.cls=r;G.label=label;G.f=700;r==='right'?(beep([660,990],.12),buzz(60)):(beep([300,200],.14,'sawtooth'),buzz([40,60,40]));
-  (S.seen[G.key]=S.seen[G.key]||[]).push(G.list[G.i]);save();keep();draw()}
+  if(G.key)(S.seen[G.key]=S.seen[G.key]||[]).push(G.list[G.i]);
+  save();keep();draw()}
 function next(){G.i++;if(G.i>=G.list.length)return finish(G.mode==='pick'||G.mode==='quiz'?'All done':'Out of cards');G.phase='card';dir=0;draw()}
 function finish(t){G.phase='done';G.label=t;G.f=1600;beep([700,500,350],.25,'square');buzz(400);draw()}
 function paintClock(){if(G.left!=null){$('clock').textContent=Math.ceil(G.left/1000);$('fuse').style.transform=`scaleX(${G.left/(S.len*1000)})`}else{$('clock').textContent=`${Math.min(G.i+1,G.list.length)} of ${G.list.length}`;$('fuse').style.transform=`scaleX(${1-G.i/G.list.length})`}}
@@ -390,7 +463,7 @@ const read=()=>({players:S.players.map(p=>({name:p.name,score:p.score})),turn:S.
 const idle=()=>!G&&!$('home').hidden&&document.activeElement!==$('own');
 const write=d=>{S.players=d.players;S.turn=d.turn;S.own=d.own;save();home()};
 $('own').addEventListener('blur',()=>account?.idle());
-if(!HOSTED&&!OLD&&location.protocol!=='file:')import('./account.js').then(m=>account=m.start({read,write,idle})).catch(()=>{});
+if(!HOSTED&&!OLD&&location.protocol!=='file:')import('./account.js').then(m=>account=m.start({read,write,idle,signInChanged})).catch(()=>{});
 /* ---------- picture ---------- */
 const kid=(x,h,w,skin,hair,shirt,o={})=>{const y=268-h,r=w*.44,cx=x+w/2;return `<g>
 <ellipse cx="${cx+10}" cy="270" rx="${w*.7}" ry="9" fill="#2b1038" opacity=".22"/><g class="body">

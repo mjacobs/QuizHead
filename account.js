@@ -50,6 +50,17 @@ async function ask(path, body = {}) {
   return r.json();
 }
 
+// Family trivia uses a single "=" between a question and its short answer.
+export async function trivia(choices) {
+  try {
+    const { cards } = await ask('trivia', choices);
+    const pair = /^[A-Za-z0-9 .,']{1,89}\?=[A-Za-z0-9 .,']{1,30}$/;
+    if (Array.isArray(cards) && cards.length === 10 && new Set(cards).size === 10 &&
+        cards.every(c => typeof c === 'string' && pair.test(c) && c.split('=')[1].trim())) return cards;
+  } catch {} // The built-in deck is always available.
+  return null;
+}
+
 /** game: read() gives {players, turn, own}; write(data) replaces them; idle() says whether now is a good time to. */
 export function start(game) {
   const $ = id => document.getElementById(id);
@@ -60,6 +71,7 @@ export function start(game) {
   let state = '', note = '', running = null, again = false, look = true, timer = 0;
 
   function paint() {
+    game.signInChanged?.(st.on);
     $('savebox').hidden = false;
     $('saveout').hidden = st.on; $('savein').hidden = !st.on;
     $('savewho').textContent = st.on ? `Saving to ${st.email}` : '';
@@ -167,5 +179,5 @@ export function start(game) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) look = true; if (!document.hidden || !same(game.read(), st.base)) sync() });
   paint(); sync();
   if (back) $('savebox').scrollIntoView({ block: 'center' });
-  return { changed: soon, idle: () => { if (look) soon() } };
+  return { trivia, changed: soon, idle: () => { if (look) soon() } };
 }
