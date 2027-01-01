@@ -38,6 +38,12 @@ node --test test/*.mjs
 QUIZHEAD_TEST_DATABASE_URL=postgresql://... python3 -m unittest discover server   # a throwaway Postgres; its tables are dropped
 ```
 
+The Node tests run the round timer without a browser. To also play through the reload, two-tab, storage and sign-in cases in Chromium, use an existing Playwright installation and set `CHROMIUM_PATH` to the browser executable.
+
+```
+CHROMIUM_PATH=/path/to/chromium node --test test/end-reload.test.mjs
+```
+
 ## Deploy
 
 Merging to `main` updates <https://quizhead.fly.dev/> by itself: `.github/workflows/deploy.yml` checks the files, deploys to [Fly](https://fly.io), and confirms that the live page matches. A change to this README alone doesn't deploy.

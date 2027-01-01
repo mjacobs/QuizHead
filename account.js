@@ -78,8 +78,9 @@ export function start(game) {
           if (!r.rev) st.base = EMPTY;
           Object.assign(st, { account: r.account, rev: 0, pending: null });
         } else if (st.pending && r.applied) st.base = st.pending.data; // it went in; only the reply was lost
-        Object.assign(st, { name: r.name, email: r.email, pending: null });
+        Object.assign(st, { name: r.name, email: r.email });
         if (r.rev !== st.rev) {
+          st.pending = null;
           const mine = game.read(), all = merge(st.base, mine, r.data);
           if (!same(all, mine)) {
             if (!game.idle()) { keep(); look = true; return 'later' }
@@ -91,7 +92,8 @@ export function start(game) {
       }
       const now = game.read();
       if (same(now, st.base)) return;
-      st.pending = { id: crypto.randomUUID(), data: now }; keep();
+      // A load can overtake the previous page's keepalive save. Retry the same data at the same revision with its original id.
+      if (!st.pending || !same(st.pending.data, now)) { st.pending = { id: crypto.randomUUID(), data: now }; keep() }
       const r = await ask('save', { id: st.pending.id, rev: st.rev, data: now });
       if (!st.on) return;
       if (r.behind) { look = true; continue } // pending stays: this save may be what moved it on, if the server had to retry

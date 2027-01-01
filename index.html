@@ -167,7 +167,8 @@ quiz:{n:'Family trivia',d:'Family reads the question and agrees on an answer. Th
 pick:{n:'Know the holder',d:'Family reads two choices and predicts the holder’s favorite. The holder tilts to pick.',list:PICK,count:8}};
 /* ---------- saved settings ---------- */
 let S={mode:'guess',deck:'animals',len:60,sound:true,players:[],turn:0,own:'',seen:{}};
-try{Object.assign(S,JSON.parse(localStorage.getItem('forehead')||'{}'))}catch(e){}
+const load=()=>{try{return JSON.parse(localStorage.getItem('forehead'))}catch(e){}};
+Object.assign(S,load());
 if(!MODES[S.mode])S.mode='guess';if(!DECKS[S.deck])S.deck='animals';
 /* The game used to live at forehead-quiz.fly.dev. A browser keeps saved data separately for each address, so the
    old page packs it into the link after #, which never reaches a server, and the new page stores it here. */
@@ -182,19 +183,24 @@ function unpack(){
     S.turn=Number.isInteger(d.turn)&&d.turn>=0?d.turn:0;S.own=typeof d.own==='string'?d.own.slice(0,20000):'';save()}catch(e){}
 }
 let account=null; // the optional sign-in, once account.js has loaded
-const save=()=>{try{localStorage.setItem('forehead',JSON.stringify(S))}catch(e){}account?.changed()};
+function store(key){
+  // Changing one setting mustn't replace scores saved in another tab.
+  const data=key?{...S,...load(),[key]:S[key]}:S;
+  try{localStorage.setItem('forehead',JSON.stringify(data))}catch(e){}
+}
+const save=key=>{store(key);account?.changed()};
 unpack();
 const holder=()=>S.players.length?S.players[S.turn%S.players.length]:null;
 const ownWords=()=>[...new Set(S.own.split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean))];
 /* ---------- home ---------- */
-function radios(box,items,cur,pick){box.replaceChildren(...items.map(([id,label,desc])=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',id===cur);
+function radios(box,items,key){box.replaceChildren(...items.map(([id,label,desc])=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',id===S[key]);
   if(desc){const t=document.createElement('b'),d=document.createElement('span');t.textContent=label;d.textContent=desc;b.append(t,d)}else b.textContent=label;
-  b.onclick=()=>{pick(id);save();home();box.querySelector('[aria-checked=true]')?.focus({preventScroll:true})};return b}))}
+  b.onclick=()=>{S[key]=id;store(key);home();box.querySelector('[aria-checked=true]')?.focus({preventScroll:true})};return b}))}
 function home(){
   const m=MODES[S.mode];
-  radios($('modes'),Object.entries(MODES).map(([k,v])=>[k,v.n,v.d]),S.mode,k=>S.mode=k);
-  radios($('decks'),Object.entries(DECKS).map(([k,v])=>[k,v.n]),S.deck,k=>S.deck=k);
-  radios($('lens'),[30,60,90,120].map(n=>[n,n+' seconds']),S.len,k=>S.len=k);
+  radios($('modes'),Object.entries(MODES).map(([k,v])=>[k,v.n,v.d]),'mode');
+  radios($('decks'),Object.entries(DECKS).map(([k,v])=>[k,v.n]),'deck');
+  radios($('lens'),[30,60,90,120].map(n=>[n,n+' seconds']),'len');
   $('deckbox').hidden=!m.decks;$('ownbox').hidden=S.deck!=='own';$('lenbox').hidden=!m.timed;
   if($('own').value!==S.own)$('own').value=S.own;
   $('sound').textContent=S.sound?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',S.sound);
@@ -206,8 +212,8 @@ function home(){
   $('start').disabled=few;$('start').style.opacity=few?.6:1;
   $('start').textContent=few?'Add 3 words first':h?`Play: ${h.name} holds`:'Play';
 }
-$('own').oninput=e=>{S.own=e.target.value;save();home()};
-$('sound').onclick=()=>{S.sound=!S.sound;save();home();beep([660],.08)};
+$('own').oninput=e=>{S.own=e.target.value;save('own');home()};
+$('sound').onclick=()=>{S.sound=!S.sound;store('sound');home();beep([660],.08)};
 $('addform').onsubmit=e=>{e.preventDefault();const v=$('newname').value.trim();if(!v)return;S.players.push({name:v,score:0});$('newname').value='';save();home()};
 $('reset').onclick=()=>{S.players.forEach(p=>p.score=0);save();home()};
 const keep=()=>{try{G&&G.phase!=='done'?localStorage.setItem('forehead-round',JSON.stringify({t:Date.now(),g:G})):localStorage.removeItem('forehead-round')}catch(e){}};
@@ -244,7 +250,7 @@ function tiltUI(msg){
   $('tiltmsg').textContent=msg||(permState==='unavailable'?'Tilt doesn’t work inside the Claude app. Open this page in Chrome or Safari on your phone to use it. Here, you score with buttons.':'Tilt scoring needs your phone’s motion sensor.'+(!HOSTED&&needAsk()?' Your phone asks for permission when you tap Play.':' Without it, you score with buttons.'));
 }
 $('tilton').onclick=async()=>{
-  wakeAudio();S.taps=false;save();
+  wakeAudio();S.taps=false;store('taps');
   const ask=window.DeviceOrientationEvent?.requestPermission;let ok=!ask;
   if(ask)try{ok=await DeviceOrientationEvent.requestPermission()==='granted'}catch(e){}
   await permReady;
@@ -316,9 +322,8 @@ function act(way){ // 'down' or 'up'
 }
 function mark1(w,r,label){G.log.push({w,r});flash(r,label)}
 function flash(r,label){G.phase='flash';G.cls=r;G.label=label;G.f=700;r==='right'?(beep([660,990],.12),buzz(60)):(beep([300,200],.14,'sawtooth'),buzz([40,60,40]));
-  (S.seen[G.key]=S.seen[G.key]||[]).push(G.list[G.i]);save();keep();draw()}
+  (S.seen[G.key]=S.seen[G.key]||[]).push(G.list[G.i]);store('seen');keep();draw()}
 function next(){G.i++;if(G.i>=G.list.length)return finish(G.mode==='pick'||G.mode==='quiz'?'All done':'Out of cards');G.phase='card';dir=0;draw()}
-function finish(t){G.phase='done';G.label=t;G.f=1600;beep([700,500,350],.25,'square');buzz(400);draw()}
 function paintClock(){if(G.left!=null){$('clock').textContent=Math.ceil(G.left/1000);$('fuse').style.transform=`scaleX(${G.left/(S.len*1000)})`}else{$('clock').textContent=`${Math.min(G.i+1,G.list.length)} of ${G.list.length}`;$('fuse').style.transform=`scaleX(${1-G.i/G.list.length})`}}
 function draw(){
   const m=MODES[G.mode],c=G.list[G.i]||'',L=live(),p=G.phase,quiz=G.mode==='quiz',pick=G.mode==='pick';wasLive=L;
@@ -339,9 +344,9 @@ $('tapup').onclick=e=>{e.stopPropagation();act('up')};$('tapdown').onclick=e=>{e
 function pause(on){if(!G||G.phase==='done')return;G.paused=on;$('pause').hidden=!on;$('undo').hidden=!G.log.length||!['card','answer'].includes(G.phase);$('usetaps').textContent=S.taps?'Use tilt again':'Use buttons instead of tilt';$('usetaps').hidden=tilt!=='on';
   if(!on){mark=performance.now();okSince=0;armed=false;dir=0;if(!live())armed=true;awake(true);draw()}}
 $('stage').onclick=()=>pause(true);$('resume').onclick=()=>pause(false);
-$('usetaps').onclick=()=>{S.taps=!S.taps;save();pause(false)};
+$('usetaps').onclick=()=>{S.taps=!S.taps;store('taps');pause(false)};
 $('undo').onclick=()=>{G.log.pop();G.i--;G.phase='card';pause(false)};
-$('end').onclick=()=>{$('pause').hidden=true;G.paused=false;if(G.log.length)recap();else quit()};
+$('end').onclick=()=>{$('pause').hidden=true;G.paused=false;if(G.log.length)finish();else quit()};
 function quit(){G=null;keep();clearInterval(timer);awake(false);show('home');home()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&!$('play').hidden){pause(true);keep()}});
 addEventListener('resize',()=>{if(G&&!$('play').hidden){turn();place()}});document.fonts?.ready.then(()=>{if(G&&!$('play').hidden)fit()});
@@ -349,12 +354,15 @@ addEventListener('keydown',e=>{if($('play').hidden)return;if(e.key==='ArrowDown'
 /* ---------- recap ---------- */
 let last=null;
 const pts=()=>last.log.filter(x=>x.r==='right').length;
-function recap(){
-  clearInterval(timer);awake(false);last=G;G=null;keep();
+function finish(t){
+  G.phase='done';last=G;
   if(last.mode!=='pick'&&S.players[last.holder])S.players[last.holder].score+=pts();
   if(S.players.length)S.turn=(last.holder+1)%S.players.length;
-  save();show('recap');drawRecap();
+  keep();store(); // free the round's space and save locally before the end message
+  if(!t)return recap();
+  G.label=t;G.f=1600;beep([700,500,350],.25,'square');buzz(400);draw()
 }
+function recap(){clearInterval(timer);awake(false);G=null;account?.changed();show('recap');drawRecap()}
 function drawRecap(){
   const pick=last.mode==='pick',p=S.players[last.holder],n=pts();
   $('rtitle').textContent=pick?`${p?p.name:'The holder'} picked`:p?`${p.name}’s round`:'Round over';
@@ -380,9 +388,9 @@ function installUI(){
   $('installmsg').textContent=offer?'Keep this game on your home screen. It opens full screen and works with no signal.':'To keep this game on your home screen, open it in Safari, tap Share, then Add to Home Screen. Share may be under the ••• button.';
 }
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;installUI()});
-addEventListener('appinstalled',()=>{offer=null;S.noInstall=true;save();installUI()});
+addEventListener('appinstalled',()=>{offer=null;S.noInstall=true;store('noInstall');installUI()});
 $('installgo').onclick=async()=>{const o=offer;offer=null;await o?.prompt();installUI()};
-$('installno').onclick=()=>{S.noInstall=true;save();installUI()};
+$('installno').onclick=()=>{S.noInstall=true;store('noInstall');installUI()};
 if(!HOSTED&&'serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* ---------- optional sign-in: names and scores on every phone ---------- */
 const read=()=>({players:S.players.map(p=>({name:p.name,score:p.score})),turn:S.players.length?S.turn%S.players.length:0,own:S.own});
