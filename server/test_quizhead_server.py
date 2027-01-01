@@ -94,6 +94,17 @@ class Saving(Served):
         self.post("forget", {}, b)
         self.assertEqual(self.post("load", {}, a)[1]["rev"], 1)
 
+    def test_a_save_made_for_another_account_changes_nothing(self):
+        a, b = self.sign_in("ana"), self.sign_in("ben")
+        self.save(a, 0)
+        self.save(b, 0)
+        account = self.post("load", {}, a)[1]["account"]
+        body = {"id": "from-ana", "account": account, "rev": 1, "data": {**DATA, "players": []}}
+        r, got = self.post("save", body, b)
+        self.assertEqual((r.status, got), (409, {"behind": True}))
+        self.assertEqual(self.post("load", {}, b)[1]["data"], DATA)
+        self.assertEqual(self.post("save", body, a)[1], {"rev": 2})
+
     def test_sign_out_and_delete(self):
         a, other = self.sign_in(), self.sign_in()
         self.save(a, 0)

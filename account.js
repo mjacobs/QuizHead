@@ -68,18 +68,20 @@ export function start(game) {
   let st = { on: false, account: '', name: '', email: '', rev: 0, base: EMPTY, pending: null };
   // Tabs share all of this, so read it again after every wait. `seen` is the copy last read or written here:
   // when a write fails, storage still holds `seen` and this tab carries on with its own.
-  let seen = null;
+  let seen = null, look = true; // look: read the account before saving to it
   function fresh() {
     let text = null;
     try { text = localStorage.getItem(KEY) } catch (e) {}
     if (!text || text === seen) return;
     seen = text;
+    const { session } = st;
     try { Object.assign(st, JSON.parse(text)) } catch (e) {}
+    if (st.session !== session) look = true; // signed in again, perhaps to another account
   }
   const keep = () => { const text = JSON.stringify(st); try { localStorage.setItem(KEY, text); seen = text } catch (e) {} };
   fresh();
   if (!st.device) { st.device = crypto.randomUUID().slice(0, 13); keep() } // tells this phone's saves from another's
-  let state = '', note = '', running = null, again = false, look = true, timer = 0;
+  let state = '', note = '', running = null, again = false, timer = 0;
 
   function paint() {
     $('savebox').hidden = false;
@@ -126,7 +128,7 @@ export function start(game) {
       }
       const { pending } = st, from = { account: st.account, rev: st.rev };
       let r;
-      try { r = await ask('save', { id: pending.id, rev: from.rev, data: pending.data }) } catch (e) {
+      try { r = await ask('save', { id: pending.id, account: from.account, rev: from.rev, data: pending.data }) } catch (e) {
         if (!(e instanceof Refused)) throw e;
         fresh();
         if (st.pending?.id === pending.id) { st.pending = null; keep() }

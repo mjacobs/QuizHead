@@ -203,6 +203,8 @@ def save(con, token, body):
     save_id, rev, data = body.get("id"), body.get("rev"), clean_save(body.get("data"))
     if not isinstance(save_id, str) or not 8 <= len(save_id) <= 64 or not whole(rev, 0, 2_000_000_000):
         raise BadRequest("bad save")
+    if body.get("account", a["id"]) != a["id"]:
+        return {"behind": True}  # made for another account, before someone signed in to this one
     text = json.dumps(data)
     if rev == 0:
         done = con.execute(

@@ -5,7 +5,12 @@ import { test } from 'node:test';
 const { start } = await import('data:text/javascript,' + encodeURIComponent(readFileSync(new URL('../account.js', import.meta.url), 'utf8')));
 const game = (score, own = '') => ({ players: [{ name: 'Jo', score }], turn: 0, own });
 
+// The pages of one test mustn't save during the next.
+const later = setTimeout, waiting = [];
+globalThis.setTimeout = (...args) => { const t = later(...args); waiting.push(t); return t };
+
 function phone() {
+  waiting.splice(0).forEach(clearTimeout);
   const base = game(3), user = { account: 'ana', name: 'Ana', email: 'ana@example.com' };
   const server = { ...user, rev: 1, data: base }, ids = new Set();
   const store = new Map([
@@ -185,4 +190,16 @@ test('a late sign-in error does not sign out a tab that has signed in again sinc
   tab.edit(game(4));
   await run(tab.sync);
   assert.deepEqual(server.data, game(4));
+});
+
+test('an old tab does not replace the game of an account signed in to from another tab', async () => {
+  const { open, run, server, send } = phone();
+  globalThis.fetch = send;
+  const old = await open();
+  Object.assign(server, { account: 'ben', data: { players: [{ name: 'Ben', score: 9 }], turn: 0, own: '' } }); // also at revision 1
+  const account = JSON.parse(localStorage.getItem('quizhead-account'));
+  localStorage.setItem('quizhead-account', JSON.stringify({ ...account, session: 'new' }));
+  await run(() => old.edit({ own: 'fox' })); // saves by itself a moment later
+  assert.deepEqual(server.data.players.find(p => p.name === 'Ben'), { name: 'Ben', score: 9 });
+  assert.equal(server.data.own, 'fox');
 });
