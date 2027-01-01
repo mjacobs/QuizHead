@@ -168,6 +168,7 @@ pick:{n:'Know the holder',d:'Family reads two choices and predicts the holder’
 /* ---------- saved settings ---------- */
 let S={mode:'guess',deck:'animals',len:60,sound:true,players:[],turn:0,own:'',seen:{}};
 const load=()=>{try{return JSON.parse(localStorage.getItem('forehead'))}catch(e){}};
+const text=()=>{try{return localStorage.getItem('forehead')}catch(e){}};
 Object.assign(S,load());
 if(!MODES[S.mode])S.mode='guess';if(!DECKS[S.deck])S.deck='animals';
 /* The game used to live at forehead-quiz.fly.dev. A browser keeps saved data separately for each address, so the
@@ -183,20 +184,39 @@ function unpack(){
     S.turn=Number.isInteger(d.turn)&&d.turn>=0?d.turn:0;S.own=typeof d.own==='string'?d.own.slice(0,20000):'';save()}catch(e){}
 }
 let account=null; // the optional sign-in, once account.js has loaded
-function store(key){
-  // Changing one setting mustn't replace scores saved in another tab.
-  const data=key?{...S,...load(),[key]:S[key]}:S;
-  try{localStorage.setItem('forehead',JSON.stringify(data))}catch(e){}
+let G=null,last=null; // the round being played, and the last one finished
+/* Another tab may have changed the game since this one last looked. What every tab shares is read again before each
+   change, so a change is made to the latest copy. The other settings are written one at a time, for the same reason. */
+const SHARED=['players','turn','own','cleared','counted'];
+let stale=false,seen=text(); // stale: the screen doesn't show the latest copy yet. seen: the saved copy this tab last read or wrote. If a write fails, this tab's own copy stays in use
+function catchUp(){
+  const now=text();if(!now||now===seen)return;
+  seen=now;const d=load();if(!d)return;
+  for(const k of SHARED)if(k in d)S[k]=d[k];
+  seat(G);if(last!==G)seat(last);stale=true;
 }
-const save=key=>{store(key);account?.changed()};
+function store(...keys){
+  if(!SHARED.includes(keys[0]))catchUp(); // or this tab would take its own old copy for the latest
+  const data={...S,...load()};for(const k of keys)data[k]=S[k];
+  const t=JSON.stringify(data);try{localStorage.setItem('forehead',t);seen=t}catch(e){}
+}
+const save=()=>{store(...SHARED);account?.changed()};
+const change=f=>{catchUp();f();save()};
+// A round knows its holder by place in the list. Find the place again when the list has changed. Of two players with
+// the same name, it is the same one counting from the top.
+const named=n=>S.players.flatMap((p,i)=>p.name===n?[i]:[]);
+function seated(r){const p=S.players[r.holder];if(p&&!r.who){r.who=p.name;r.nth=named(p.name).indexOf(r.holder)}return r}
+function seat(r){if(r?.who){const at=named(r.who);r.holder=at[r.nth]??at.at(-1)??-1}}
 unpack();
 const holder=()=>S.players.length?S.players[S.turn%S.players.length]:null;
 const ownWords=()=>[...new Set(S.own.split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean))];
+const tooFew=()=>MODES[S.mode].decks&&S.deck==='own'&&ownWords().length<3;
 /* ---------- home ---------- */
 function radios(box,items,key){box.replaceChildren(...items.map(([id,label,desc])=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',id===S[key]);
   if(desc){const t=document.createElement('b'),d=document.createElement('span');t.textContent=label;d.textContent=desc;b.append(t,d)}else b.textContent=label;
   b.onclick=()=>{S[key]=id;store(key);home();box.querySelector('[aria-checked=true]')?.focus({preventScroll:true})};return b}))}
 function home(){
+  stale=false;
   const m=MODES[S.mode];
   radios($('modes'),Object.entries(MODES).map(([k,v])=>[k,v.n,v.d]),'mode');
   radios($('decks'),Object.entries(DECKS).map(([k,v])=>[k,v.n]),'deck');
@@ -205,17 +225,17 @@ function home(){
   if($('own').value!==S.own)$('own').value=S.own;
   $('sound').textContent=S.sound?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',S.sound);
   $('names').replaceChildren(...S.players.map((p,i)=>{const b=document.createElement('button');b.type='button';b.textContent=`${p.name} ${p.score}  ×`;b.setAttribute('aria-label',`Remove ${p.name}, ${p.score} points`);
-    b.onclick=()=>{const cur=S.turn%S.players.length;S.players.splice(i,1);S.turn=S.players.length?(i<cur?cur-1:cur)%S.players.length:0;save();home()};return b}));
+    b.onclick=()=>{change(()=>{const at=S.players[i]?.name===p.name?i:S.players.findIndex(q=>q.name===p.name);if(at<0)return;const cur=S.turn%S.players.length;S.players.splice(at,1);S.turn=S.players.length?(at<cur?cur-1:cur)%S.players.length:0});home()};return b}));
   $('whonote').hidden=S.players.length>0;$('reset').hidden=!S.players.some(p=>p.score);
   $('moved').hidden=!OLD;$('movemsg').textContent='This game is now called QuizHead and has a new address. '+(apple?'Open it in Safari, then add it to your home screen. You may need to enter your players and own words again there.':'Open it there, then add it to your home screen. Your players, scores and own words come along.');if(OLD)$('movelink').href='https://quizhead.fly.dev/'+(S.players.length||S.own?'#from='+encodeURIComponent(pack()):'');
-  const h=holder(),few=m.decks&&S.deck==='own'&&ownWords().length<3;
+  const h=holder(),few=tooFew();
   $('start').disabled=few;$('start').style.opacity=few?.6:1;
   $('start').textContent=few?'Add 3 words first':h?`Play: ${h.name} holds`:'Play';
 }
-$('own').oninput=e=>{S.own=e.target.value;save('own');home()};
+$('own').oninput=e=>{const v=e.target.value;change(()=>{S.own=v});home()};
 $('sound').onclick=()=>{S.sound=!S.sound;store('sound');home();beep([660],.08)};
-$('addform').onsubmit=e=>{e.preventDefault();const v=$('newname').value.trim();if(!v)return;S.players.push({name:v,score:0});$('newname').value='';save();home()};
-$('reset').onclick=()=>{S.players.forEach(p=>p.score=0);save();home()};
+$('addform').onsubmit=e=>{e.preventDefault();const v=$('newname').value.trim();if(!v)return;change(()=>S.players.push({name:v,score:0}));$('newname').value='';home()};
+$('reset').onclick=()=>{change(()=>{S.players.forEach(p=>p.score=0);S.cleared=Date.now()});home()};
 const keep=()=>{try{G&&G.phase!=='done'?localStorage.setItem('forehead-round',JSON.stringify({t:Date.now(),g:G})):localStorage.removeItem('forehead-round')}catch(e){}};
 const show=id=>{for(const s of['home','play','recap'])$(s).hidden=s!==id;if(id!=='play')scrollTo(0,0);if(id==='home')account?.idle()};
 /* ---------- sound, buzz, screen awake ---------- */
@@ -260,7 +280,7 @@ $('tilton').onclick=async()=>{
 };
 permReady.then(()=>{tiltUI();if(!HOSTED||permState==='granted')listen()});
 /* ---------- the round ---------- */
-let G=null,mark=0,armed=true,since=0,dir=0,rot=0,held=null,timer=0,base=0,okSince=0;
+let mark=0,armed=true,since=0,dir=0,rot=0,held=null,timer=0,base=0,okSince=0;
 const angle=()=>up?Math.asin(Math.max(-1,Math.min(1,up.z)))/R:0;
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function deal(){
@@ -272,8 +292,9 @@ function deal(){
 function start(){
   // iPhones forget motion permission when the app closes, so Play asks again; it has to happen inside the tap
   if(!HOSTED&&tilt!=='on'&&!S.taps&&needAsk())DeviceOrientationEvent.requestPermission().then(v=>{if(v==='granted')listen()}).catch(()=>{});
+  catchUp();if(tooFew()){show('home');home();return} // another tab cleared the words
   const m=MODES[S.mode],d=deal();wakeAudio();
-  G={mode:S.mode,key:d.key,list:m.count?d.list.slice(0,m.count):d.list,i:0,log:[],left:m.timed?S.len*1000:null,phase:'ready',paused:false,holder:holder()?S.turn%S.players.length:-1};
+  G=seated({id:Math.random().toString(36).slice(2),mode:S.mode,key:d.key,list:m.count?d.list.slice(0,m.count):d.list,i:0,log:[],left:m.timed?S.len*1000:null,phase:'ready',paused:false,holder:holder()?S.turn%S.players.length:-1});
   held=null;okSince=0;guardBack();show('play');$('pause').hidden=true;awake(true);loop();draw();
 }
 function loop(){clearInterval(timer);mark=performance.now();timer=setInterval(tick,100)}
@@ -352,25 +373,29 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&!$('pla
 addEventListener('resize',()=>{if(G&&!$('play').hidden){turn();place()}});document.fonts?.ready.then(()=>{if(G&&!$('play').hidden)fit()});
 addEventListener('keydown',e=>{if($('play').hidden)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();act(e.key==='ArrowDown'?'down':'up')}else if(e.key==='Escape')pause(!G.paused)});
 /* ---------- recap ---------- */
-let last=null;
 const pts=()=>last.log.filter(x=>x.r==='right').length;
 function finish(t){
   G.phase='done';last=G;
-  if(last.mode!=='pick'&&S.players[last.holder])S.players[last.holder].score+=pts();
-  if(S.players.length)S.turn=(last.holder+1)%S.players.length;
-  keep();store(); // free the round's space and save locally before the end message
+  catchUp();
+  // A second tab can hold a paused copy of this round. Count only what the other copy hasn't, and move on once.
+  const p=S.players[last.holder],before=S.counted?.[last.id],won=last.mode==='pick'?0:pts();
+  if(p){p.score+=Math.max(0,won-(before??0));if(before===undefined)S.turn=(last.holder+1)%S.players.length}
+  S.counted=Object.fromEntries([...Object.entries(S.counted||{}).filter(([k])=>k!==last.id),[last.id,Math.max(won,before??0)]].slice(-50));last.cleared=S.cleared;
+  keep();store(...SHARED); // free the round's space and save locally before the end message
   if(!t)return recap();
   G.label=t;G.f=1600;beep([700,500,350],.25,'square');buzz(400);draw()
 }
 function recap(){clearInterval(timer);awake(false);G=null;account?.changed();show('recap');drawRecap()}
 function drawRecap(){
+  stale=false;
   const pick=last.mode==='pick',p=S.players[last.holder],n=pts();
   $('rtitle').textContent=pick?`${p?p.name:'The holder'} picked`:p?`${p.name}’s round`:'Round over';
   $('score').textContent=n;$('score').hidden=pick;
   $('rnote').textContent=pick?'How many did the family predict?':(last.mode==='quiz'?`right out of ${last.log.length}.`:n===1?'card won.':'cards won.')+' Tap a card to change its score.';
   $('log').replaceChildren(...last.log.map(x=>{const li=document.createElement('li'),b=document.createElement(pick?'div':'button'),t=document.createElement('span'),r=document.createElement('b');
     const[q,z]=x.w.split('=');t.textContent=pick?`${q} or ${z}`:z?`${q} ${z}`:x.w;r.textContent=pick?x.r:x.r==='right'?'Got it':x.r==='time'?'Time':'Missed';if(!pick&&x.r!=='right')b.className='no';
-    if(!pick)b.onclick=()=>{const was=x.r==='right';x.r=was?'pass':'right';if(p)p.score+=was?-1:1;save();drawRecap()};b.append(t,r);li.append(b);return li}));
+    if(!pick)b.onclick=()=>{const was=x.r==='right';x.r=was?'pass':'right';change(()=>{const p=S.players[last.holder];if(!p||S.cleared!==last.cleared)return;const n=S.counted?.[last.id];if(was?n<=pts()||p.score<1:n>=pts())return; // the other copy of this round has corrected it already
+      p.score+=was?-1:1;if(n>=0)S.counted[last.id]=n+(was?-1:1)});drawRecap()};b.append(t,r);li.append(b);return li}));
   $('boardbox').hidden=S.players.length<1;
   $('board').replaceChildren(...[...S.players].sort((a,b)=>b.score-a.score).map(q=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.textContent=q.name;b.textContent=q.score;li.append(a,b);return li}));
   $('again').textContent=S.players.length>1?`Next: ${holder().name} holds`:'Next round';
@@ -393,11 +418,15 @@ $('installgo').onclick=async()=>{const o=offer;offer=null;await o?.prompt();inst
 $('installno').onclick=()=>{S.noInstall=true;store('noInstall');installUI()};
 if(!HOSTED&&'serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* ---------- optional sign-in: names and scores on every phone ---------- */
-const read=()=>({players:S.players.map(p=>({name:p.name,score:p.score})),turn:S.players.length?S.turn%S.players.length:0,own:S.own});
+const read=()=>{catchUp();return{players:S.players.map(p=>({name:p.name,score:p.score})),turn:S.players.length?S.turn%S.players.length:0,own:S.own}};
 // a round and its recap point at players by their place in the list, so the list may only change on the home screen
 const idle=()=>!G&&!$('home').hidden&&document.activeElement!==$('own');
 const write=d=>{S.players=d.players;S.turn=d.turn;S.own=d.own;save();home()};
 $('own').addEventListener('blur',()=>account?.idle());
+/* ---------- other tabs ---------- */
+function look(){catchUp();if(!stale)return;if(!$('home').hidden)home();else if(!$('recap').hidden)drawRecap()}
+addEventListener('storage',e=>{if(e.key==='forehead')look()});addEventListener('pageshow',look);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)look()});
 if(!HOSTED&&!OLD&&location.protocol!=='file:')import('./account.js').then(m=>account=m.start({read,write,idle})).catch(()=>{});
 /* ---------- picture ---------- */
 const kid=(x,h,w,skin,hair,shirt,o={})=>{const y=268-h,r=w*.44,cx=x+w/2;return `<g>
@@ -482,9 +511,9 @@ document.addEventListener('click',e=>{if(!e.target.closest?.('.who'))showBub()})
 /* ---------- boot; a page update mid-round comes back paused ---------- */
 home();tiltUI();installUI();
 window.claude?.hot?.snapshot?.(()=>({g:G}));
-const back=d=>{if(d?.g&&MODES[d.g.mode]&&d.g.phase!=='done'){G=d.g;guardBack();show('play');loop();draw();pause(true)}};
+const back=d=>{if(d?.g&&MODES[d.g.mode]&&d.g.phase!=='done'){G=seated(d.g);seat(G);guardBack();show('play');loop();draw();pause(true)}};
 if(HOSTED)window.claude.hot?.ready?window.claude.hot.ready(back):back(window.claude.hot?.data);
-else try{const k=JSON.parse(localStorage.getItem('forehead-round'));if(k&&Date.now()-k.t<36e5)back({g:k.g})}catch(e){}
+else try{const k=JSON.parse(localStorage.getItem('forehead-round'));if(k&&Date.now()-k.t<36e5){k.g.id??=String(k.t);back({g:k.g})}}catch(e){}
 }
 </script>
 </body>

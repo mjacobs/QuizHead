@@ -41,11 +41,22 @@ export function merge(base, mine, theirs) {
 
 const KEY = 'quizhead-account';
 class SignedOut extends Error {}
+class Refused extends Error {}
+
+/** A short name for some text, so that tabs saving the same thing call it the same. (cyrb53, by bryc) */
+function hash(text) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677) }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
 
 async function ask(path, body = {}) {
   // keepalive lets a save finish when the phone is locked or the app is closed right after a round
   const text = JSON.stringify(body), r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, keepalive: text.length < 30000, signal: AbortSignal.timeout(20000) });
   if (r.status === 401) throw new SignedOut();
+  if (path === 'save' && (r.status === 400 || r.status === 413)) throw new Refused();
   if (!r.ok && r.status !== 409) throw new Error(`${path}: ${r.status}`);
   return r.json();
 }
@@ -55,8 +66,19 @@ export function start(game) {
   const $ = id => document.getElementById(id);
   // on: signed in here. base, rev: what this phone and the account last agreed on. pending: a save not yet confirmed.
   let st = { on: false, account: '', name: '', email: '', rev: 0, base: EMPTY, pending: null };
-  try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')) } catch (e) {}
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)) } catch (e) {} };
+  // Tabs share all of this, so read it again after every wait. `seen` is the copy last read or written here:
+  // when a write fails, storage still holds `seen` and this tab carries on with its own.
+  let seen = null;
+  function fresh() {
+    let text = null;
+    try { text = localStorage.getItem(KEY) } catch (e) {}
+    if (!text || text === seen) return;
+    seen = text;
+    try { Object.assign(st, JSON.parse(text)) } catch (e) {}
+  }
+  const keep = () => { const text = JSON.stringify(st); try { localStorage.setItem(KEY, text); seen = text } catch (e) {} };
+  fresh();
+  if (!st.device) { st.device = crypto.randomUUID().slice(0, 13); keep() } // tells this phone's saves from another's
   let state = '', note = '', running = null, again = false, look = true, timer = 0;
 
   function paint() {
@@ -68,16 +90,21 @@ export function start(game) {
   }
 
   async function round() {
-    for (let tries = 0; tries < 5; tries++) {
-      if (look || st.pending) {
-        const r = await ask('load', { id: st.pending?.id });
+    for (let tries = 0; tries < 8; tries++) {
+      fresh();
+      if (!st.on) return;
+      const { account, rev, pending: sent } = st;
+      const moved = () => { fresh(); return st.account !== account || st.rev !== rev || st.pending?.id !== sent?.id }; // another tab got there first
+      if (look || sent) {
+        const r = await ask('load', { id: sent?.id });
+        if (moved()) { look = true; continue }
         if (!st.on) return;
         if (r.account !== st.account) {
           // Another account than last time. A new one takes what is on this phone. One that has a save keeps its own,
           // plus whatever changed here since this phone last saved to the other account.
           if (!r.rev) st.base = EMPTY;
           Object.assign(st, { account: r.account, rev: 0, pending: null });
-        } else if (st.pending && r.applied) st.base = st.pending.data; // it went in; only the reply was lost
+        } else if (sent && r.applied) st.base = sent.data; // it went in; only the reply was lost
         Object.assign(st, { name: r.name, email: r.email });
         if (r.rev !== st.rev) {
           st.pending = null;
@@ -90,31 +117,48 @@ export function start(game) {
         }
         look = false; keep();
       }
-      const now = game.read();
-      if (same(now, st.base)) return;
-      // A load can overtake the previous page's keepalive save. Retry the same data at the same revision with its original id.
-      if (!st.pending || !same(st.pending.data, now)) { st.pending = { id: crypto.randomUUID(), data: now }; keep() }
-      const r = await ask('save', { id: st.pending.id, rev: st.rev, data: now });
+      // A save whose reply never came may still be on its way. Settle it, as it was, before sending anything newer.
+      if (!st.pending) {
+        const now = game.read();
+        if (same(now, st.base)) return;
+        // Two tabs saving the same game at the same moment use the same id, so the account counts it once.
+        st.pending = { id: `${st.device}-${st.rev}-${hash(JSON.stringify(now))}`, data: now }; keep();
+      }
+      const { pending } = st, from = { account: st.account, rev: st.rev };
+      let r;
+      try { r = await ask('save', { id: pending.id, rev: from.rev, data: pending.data }) } catch (e) {
+        if (!(e instanceof Refused)) throw e;
+        fresh();
+        if (st.pending?.id === pending.id) { st.pending = null; keep() }
+        if (same(game.read(), pending.data)) throw e;
+        continue; // put right since; send it as it is now
+      }
+      fresh();
       if (!st.on) return;
-      if (r.behind) { look = true; continue } // pending stays: this save may be what moved it on, if the server had to retry
-      Object.assign(st, { base: now, rev: r.rev, pending: null }); keep();
+      if (r.behind || st.account !== from.account || st.rev !== from.rev) { look = true; continue } // pending stays: this save may be what moved it on
+      Object.assign(st, { base: pending.data, rev: r.rev, pending: null }); keep();
     }
     throw new Error('other phones keep saving');
   }
 
   /** Bring this phone and the account together. One at a time; a call during one runs it again after. */
   function sync() {
-    clearTimeout(timer);
+    clearTimeout(timer); fresh();
     if (!st.on) return Promise.resolve(false);
     if (running) { again = true; return running }
     state = 'saving'; paint();
+    const { session } = st;
     running = round().then(r => { state = r === 'later' ? 'waiting' : 'saved'; return state === 'saved' }, e => {
-      if (e instanceof SignedOut) { st.on = false; note = 'You were signed out. Sign in again to keep saving.'; keep() }
+      if (e instanceof SignedOut) {
+        fresh();
+        if (st.session !== session) again = true; // an old answer: another tab has signed in again since
+        else { st.on = false; note = 'You were signed out. Sign in again to keep saving.'; keep() }
+      }
       state = 'waiting'; return false;
     }).then(ok => { running = null; paint(); if (again && st.on) { again = false; return sync() } again = false; return ok });
     return running;
   }
-  const soon = () => { if (st.on) { clearTimeout(timer); timer = setTimeout(sync, 1200) } };
+  const soon = () => { fresh(); if (st.on) { clearTimeout(timer); timer = setTimeout(sync, 1200) } };
 
   let google = null;
   const loadGoogle = () => google ??= new Promise((yes, no) => {
@@ -143,7 +187,7 @@ export function start(game) {
     try {
       await sync();
       if (st.on) await ask('sign-out');
-      st.on = false; note = 'Signed out. The names and scores are still on this phone.';
+      fresh(); st.on = false; note = 'Signed out. The names and scores are still on this phone.';
     } catch (e) { note = 'Signing out needs a connection. Try again in a moment.' }
     keep(); paint();
   };
@@ -153,8 +197,8 @@ export function start(game) {
     if (!sure) { $('saveforget').textContent = 'Tap again to delete it'; sure = setTimeout(unsure, 5000); return }
     unsure(); note = '';
     try {
-      await running; await ask('forget');
-      st = { on: false, account: '', name: '', email: '', rev: 0, base: EMPTY, pending: null };
+      await running; await ask('forget'); fresh();
+      Object.assign(st, { on: false, account: '', name: '', email: '', rev: 0, base: EMPTY, pending: null });
       note = 'Your account and its saved copy are deleted. The names and scores are still on this phone.';
     } catch (e) { note = 'Couldn’t delete it just now. Check your connection and try again.' }
     keep(); paint();
@@ -163,8 +207,9 @@ export function start(game) {
   const back = /^#(signed-in|sign-in-failed)$/.exec(location.hash)?.[1];
   if (back) {
     history.replaceState(history.state, '', location.pathname);
-    if (back === 'signed-in') { st.on = true; keep() } else note = 'Google sign-in didn’t work. Please try again.';
+    if (back === 'signed-in') { Object.assign(st, { on: true, session: crypto.randomUUID() }); keep() } else note = 'Google sign-in didn’t work. Please try again.';
   }
+  addEventListener('storage', e => { if (e.key === KEY) { fresh(); paint() } });
   addEventListener('online', () => { look = true; sync() });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) look = true; if (!document.hidden || !same(game.read(), st.base)) sync() });
   paint(); sync();

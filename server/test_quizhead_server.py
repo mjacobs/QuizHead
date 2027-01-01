@@ -128,6 +128,58 @@ class Saving(Served):
             self.assertEqual(self.save(a, 0, bad)[0], 400, bad)
         self.assertEqual(self.save(a, 0)[0], 200)  # and the connection still works
 
+    def test_two_tabs_resume_one_offline_round(self):
+        import subprocess
+        cookie = self.sign_in()
+        subprocess.run(["node", "--input-type=module", "-e", r"""
+          import { readFileSync } from 'node:fs';
+          const { start } = await import('data:text/javascript,' + encodeURIComponent(readFileSync('account.js', 'utf8')));
+          const [origin, cookie] = process.argv.slice(1);
+          const http = fetch;
+          const send = (path, opts) => http(origin + path, { ...opts, headers: { ...opts.headers, cookie } });
+          const storage = new Map(), ui = {}, events = {};
+          globalThis.localStorage = { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) };
+          globalThis.document = { getElementById: k => ui[k] ??= { scrollIntoView() {} },
+            addEventListener: (k, handler) => events[k] = handler };
+          globalThis.addEventListener = document.addEventListener;
+          globalThis.location = { hash: '#signed-in' };
+          globalThis.history = { replaceState() { location.hash = '' } };
+          const open = () => {
+            let data = JSON.parse(localStorage.getItem('forehead'));
+            const write = next => {
+              data = next;
+              localStorage.setItem('forehead', JSON.stringify(data));
+              account.changed();
+            };
+            const account = start({ read: () => structuredClone(data), write, idle: () => true });
+            return { online: events.online, write };
+          };
+          // Only one tab is making requests at a time.
+          let finished;
+          ui.savestate = { set textContent(s) {
+            if (s.startsWith('Everything is saved') || s.startsWith('Not saved yet')) finished(s);
+          } };
+          const run = action => new Promise(resolve => { finished = resolve; action() });
+          const game = score => ({ players: [{ name: 'Jo', score }], turn: 0, own: '' });
+          globalThis.fetch = send;
+          localStorage.setItem('forehead', JSON.stringify(game(3)));
+          await run(open); // sign in and save the initial score
+
+          // Reopen while offline. Win two points, then open the same game in another tab.
+          globalThis.fetch = async () => { throw new TypeError('offline') };
+          let first, second;
+          await run(() => { first = open() });
+          first.write(game(5));
+          await run(() => { second = open() });
+
+          // Deliver the second online event after the first tab has finished saving.
+          globalThis.fetch = send;
+          await run(first.online);
+          await run(second.online);
+        """, f"http://127.0.0.1:{self.server.server_address[1]}", cookie], check=True, timeout=12)
+        _, got = self.post("load", {}, cookie)
+        self.assertEqual(got["data"]["players"], [{"name": "Jo", "score": 5}])
+
     def test_opens_a_dropped_connection_again(self):
         a = self.sign_in()
         self.server.database.con.close()

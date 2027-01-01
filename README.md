@@ -38,7 +38,7 @@ node --test test/*.mjs
 QUIZHEAD_TEST_DATABASE_URL=postgresql://... python3 -m unittest discover server   # a throwaway Postgres; its tables are dropped
 ```
 
-The Node tests run the round timer without a browser. To also play through the reload, two-tab, storage and sign-in cases in Chromium, use an existing Playwright installation and set `CHROMIUM_PATH` to the browser executable.
+The Node tests run the round timer and the account sync without a browser. To also play through the reload, two-tab, storage and sign-in cases in Chromium, use an existing Playwright installation and set `CHROMIUM_PATH` to the browser executable.
 
 ```
 CHROMIUM_PATH=/path/to/chromium node --test test/end-reload.test.mjs

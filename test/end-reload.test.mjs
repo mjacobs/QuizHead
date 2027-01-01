@@ -57,4 +57,4 @@ for (const reload of [true, false]) {
   });
 }
 
-if (process.env.CHROMIUM_PATH) await import('../scripts/browser-rounds.mjs');
+if (process.env.CHROMIUM_PATH) { await import('../scripts/browser-rounds.mjs'); await import('../scripts/browser-tabs.mjs') }
